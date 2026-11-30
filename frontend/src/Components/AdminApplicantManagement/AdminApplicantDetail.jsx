@@ -379,7 +379,14 @@ export default function AdminApplicantDetail() {
               <div className="detail__row"><span>Location</span><b>{applicant.interview.location}</b></div>
             )}
             {applicant.interview?.meetingLink && (
-              <div className="detail__row"><span>Link</span><a href={applicant.interview.meetingLink} target="_blank" rel="noreferrer">Open</a></div>
+              <div className="detail__row">
+                <span>Link</span>
+                {/^https?:\/\//i.test(String(applicant.interview.meetingLink).trim()) ? (
+                  <a href={String(applicant.interview.meetingLink).trim()} target="_blank" rel="noopener noreferrer">Open</a>
+                ) : (
+                  <span>{applicant.interview.meetingLink}</span>
+                )}
+              </div>
             )}
             {applicant.interview?.notes && (
               <div className="detail__row column"><span>Notes</span><p>{applicant.interview.notes}</p></div>

@@ -19,10 +19,13 @@ export default function PrintLayout({ resources, panel, selected, onMove, onEnd 
     <div className="studio-stage-label"><span className="studio-dot" />{panelLabel(panel)} placement</div>
     <canvas ref={canvas} width={WIDTH} height={HEIGHT} tabIndex={0} role="img" aria-label={panelLabel(panel) + ' print layout. Select a layer, then drag or use arrow keys to move it.'}
       className={canMove ? 'is-editable' : ''}
-      onPointerDown={event => { if (!canMove) return; event.currentTarget.setPointerCapture(event.pointerId); event.currentTarget.focus(); drag.current = { x: event.clientX, y: event.clientY, position: selected.position || { x: 0, y: 0 } }; }}
+      onPointerDown={event => { if (!canMove || (event.pointerType === 'mouse' && event.button !== 0)) return; event.currentTarget.setPointerCapture(event.pointerId); event.currentTarget.focus(); drag.current = { x: event.clientX, y: event.clientY, position: selected.position || { x: 0, y: 0 } }; }}
       onPointerMove={event => { if (!drag.current) return; const rect = event.currentTarget.getBoundingClientRect(); onMove({ x: clamp(drag.current.position.x + (event.clientX - drag.current.x) / rect.width / .004), y: clamp(drag.current.position.y + (event.clientY - drag.current.y) / rect.height / .0035) }); }}
-      onPointerUp={() => { drag.current = null; onEnd(); }} onPointerCancel={() => { drag.current = null; onEnd(); }}
-      onKeyDown={event => { if (!canMove || !['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return; event.preventDefault(); const step = event.shiftKey ? 10 : 2; onMove({ x: clamp((selected.position?.x || 0) + (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0)), y: clamp((selected.position?.y || 0) + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0)) }); }} onKeyUp={onEnd} />
+      onPointerUp={() => { if (drag.current) { drag.current = null; onEnd(); } }}
+      onPointerCancel={() => { if (drag.current) { drag.current = null; onEnd(); } }}
+      onLostPointerCapture={() => { if (drag.current) { drag.current = null; onEnd(); } }}
+      onKeyDown={event => { if (!canMove || !['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return; event.preventDefault(); const step = event.shiftKey ? 10 : 2; onMove({ x: clamp((selected.position?.x || 0) + (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0)), y: clamp((selected.position?.y || 0) + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0)) }); }}
+      onKeyUp={event => { if (canMove && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) onEnd(); }} />
     <p className="studio-stage-hint">{canMove ? 'Drag your layer · Arrow keys to fine-tune' : 'Select a layer to position your artwork'}</p>
     <small>Visual placement guide</small>
   </div>;

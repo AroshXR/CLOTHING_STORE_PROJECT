@@ -844,10 +844,10 @@ export default function Reports() {
                 <div>{new Date(interview.scheduledAt).toLocaleString()}</div>
                 <div>{interview.mode}</div>
                 <div>
-                  {interview.meetingLink ? (
-                    <a href={interview.meetingLink} target="_blank" rel="noreferrer">Join Meeting</a>
+                  {interview.meetingLink && /^https?:\/\//i.test(String(interview.meetingLink).trim()) ? (
+                    <a href={String(interview.meetingLink).trim()} target="_blank" rel="noopener noreferrer">Join Meeting</a>
                   ) : (
-                    interview.location || '-'
+                    interview.meetingLink || interview.location || '-'
                   )}
                 </div>
               </div>

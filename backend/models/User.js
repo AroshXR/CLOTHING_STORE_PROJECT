@@ -5,6 +5,7 @@ const notificationSchema = new Schema({
     message: { type: String, required: true },
     level: { type: String, enum: ["info", "success", "warning", "error"], default: "info" },
     read: { type: Boolean, default: false },
+    metadata: { type: Schema.Types.Mixed },
     createdAt: { type: Date, default: Date.now }
 }, { _id: true });
 

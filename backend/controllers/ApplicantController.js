@@ -71,8 +71,8 @@ const getAllApplicants = async (req, res, next) => {
     }
     
     const options = {
-      page: parseInt(page),
-      limit: parseInt(limit),
+      page: Math.max(1, parseInt(page, 10) || 1),
+      limit: Math.min(100, Math.max(1, parseInt(limit, 10) || 10)),
       sort: { createdAt: -1 }
     };
     

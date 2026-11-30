@@ -17,8 +17,30 @@ const EditOutfit = () => {
   const [loading, setLoading] = useState(true)
   const [mainImage, setMainImage] = useState(null)
   const [additionalImages, setAdditionalImages] = useState([])
+  const [mainPreviewUrl, setMainPreviewUrl] = useState('')
+  const [additionalPreviewUrls, setAdditionalPreviewUrls] = useState([])
   const [currentMainImage, setCurrentMainImage] = useState('')
   const [currentAdditionalImages, setCurrentAdditionalImages] = useState([])
+
+  useEffect(() => {
+    if (!mainImage) {
+      setMainPreviewUrl('')
+      return
+    }
+    const url = URL.createObjectURL(mainImage)
+    setMainPreviewUrl(url)
+    return () => URL.revokeObjectURL(url)
+  }, [mainImage])
+
+  useEffect(() => {
+    const urls = additionalImages.map((file) => (file ? URL.createObjectURL(file) : ''))
+    setAdditionalPreviewUrls(urls)
+    return () => {
+      urls.forEach((url) => {
+        if (url) URL.revokeObjectURL(url)
+      })
+    }
+  }, [additionalImages])
 
   const [outfit, setOutfit] = useState({
     brand: '',
@@ -147,7 +169,7 @@ const EditOutfit = () => {
           <div className='flex items-center gap-2 w-full '>
             <label htmlFor="main-outfit-image">
               <MediaImage
-                src={mainImage ? URL.createObjectURL(mainImage) : currentMainImage || assets.upload_icon} 
+                src={mainPreviewUrl || currentMainImage || assets.upload_icon} 
                 alt=""  
                 className='h-14 rounded cursor-pointer'
               />
@@ -165,7 +187,7 @@ const EditOutfit = () => {
                   <label htmlFor={`additional-image-${index}`}>
                     <MediaImage
                       src={
-                        additionalImages[index] ? URL.createObjectURL(additionalImages[index]) : 
+                        additionalPreviewUrls[index] || 
                         currentAdditionalImages[index] || assets.upload_icon
                       } 
                       alt=""  

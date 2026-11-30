@@ -282,7 +282,7 @@ const AdminJobManagement = () => {
       responsibilities: job.responsibilities && job.responsibilities.length > 0 ? job.responsibilities : [''],
       benefits: job.benefits && job.benefits.length > 0 ? job.benefits : [''],
       salary: job.salary || { min: '', max: '', currency: 'LKR' },
-      deadline: job.deadline || ''
+      deadline: job.deadline ? String(job.deadline).slice(0, 10) : ''
     });
     setShowJobForm(true);
   };
@@ -567,7 +567,7 @@ const AdminJobManagement = () => {
                         id="salaryMin"
                         name="salaryMin"
                         value={formData.salary.min}
-                        onChange={(e) => handleSalaryChange('min', Number(e.target.value))}
+                        onChange={(e) => handleSalaryChange('min', e.target.value === '' ? '' : Number(e.target.value))}
                         min="0"
                         required
                       />
@@ -579,7 +579,7 @@ const AdminJobManagement = () => {
                         id="salaryMax"
                         name="salaryMax"
                         value={formData.salary.max}
-                        onChange={(e) => handleSalaryChange('max', Number(e.target.value))}
+                        onChange={(e) => handleSalaryChange('max', e.target.value === '' ? '' : Number(e.target.value))}
                         min="0"
                         required
                       />

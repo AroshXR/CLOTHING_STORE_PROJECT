@@ -28,6 +28,16 @@ const getAllUsers = async (request, response) => {
     }
 };
 
+const validatePassword = (password) => {
+    if (typeof password !== 'string' || password.length < 8) {
+        return 'Password must be a string of at least 8 characters';
+    }
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+        return 'Password cannot exceed 72 bytes';
+    }
+    return null;
+};
+
 // Create user (admin onboarding)
 const addUsers = async (request, response) => {
     const { username, address, email, password, type, phoneNumber } = request.body;
@@ -41,6 +51,11 @@ const addUsers = async (request, response) => {
             status: "error",
             message: "Username, address, email, password, and type are required"
         });
+    }
+
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+        return response.status(400).json({ status: "error", message: passwordError });
     }
 
     try {
@@ -138,7 +153,11 @@ const updateUser = async (request, response) => {
     if (identityNotes !== undefined) updatePayload.identityNotes = identityNotes;
 
     try {
-        if (password) {
+        if (password !== undefined && password !== '') {
+            const passwordError = validatePassword(password);
+            if (passwordError) {
+                return response.status(400).json({ status: "error", message: passwordError });
+            }
             updatePayload.password = await bcrypt.hash(password, 10);
         }
 
@@ -297,7 +316,11 @@ const updateCurrentUser = async (request, response) => {
             }
         }
 
-        if (password) {
+        if (password !== undefined && password !== '') {
+            const passwordError = validatePassword(password);
+            if (passwordError) {
+                return response.status(400).json({ status: "error", message: passwordError });
+            }
             updatePayload.password = await bcrypt.hash(password, 10);
         }
 
@@ -511,7 +534,7 @@ const createNotification = async (request, response) => {
         const updatedUser = await User.findByIdAndUpdate(
             id,
             { $push: { notifications: notification } },
-            { new: true }
+            { new: true, runValidators: true }
         ).select("notifications");
 
         if (!updatedUser) {
@@ -520,6 +543,9 @@ const createNotification = async (request, response) => {
 
         return response.status(201).json({ status: "ok", notifications: updatedUser.notifications });
     } catch (error) {
+        if (error.name === "ValidationError") {
+            return response.status(400).json({ status: "error", message: error.message });
+        }
         console.error("Failed to create notification:", error);
         return response.status(500).json({ status: "error", message: "Unable to create notification" });
     }

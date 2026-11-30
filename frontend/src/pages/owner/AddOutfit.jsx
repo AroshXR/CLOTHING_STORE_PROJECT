@@ -1,6 +1,6 @@
 import { API_BASE_URL as API_ORIGIN } from '../../config/api';
 import MediaImage from '../../Components/MediaImage';
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import axios from 'axios'
 import Title from '../../Components/pasindu/owner/Title'
 import { assets } from '../../assets/assets'
@@ -14,6 +14,28 @@ const AddOutfit = () => {
 
   const [mainImage, setMainImage] = useState(null)
   const [additionalImages, setAdditionalImages] = useState([])
+  const [mainPreviewUrl, setMainPreviewUrl] = useState('')
+  const [additionalPreviewUrls, setAdditionalPreviewUrls] = useState([])
+
+  useEffect(() => {
+    if (!mainImage) {
+      setMainPreviewUrl('')
+      return
+    }
+    const url = URL.createObjectURL(mainImage)
+    setMainPreviewUrl(url)
+    return () => URL.revokeObjectURL(url)
+  }, [mainImage])
+
+  useEffect(() => {
+    const urls = additionalImages.map((file) => (file ? URL.createObjectURL(file) : ''))
+    setAdditionalPreviewUrls(urls)
+    return () => {
+      urls.forEach((url) => {
+        if (url) URL.revokeObjectURL(url)
+      })
+    }
+  }, [additionalImages])
 
   const [outfit , setOutfit] = useState({
     brand : '',
@@ -98,7 +120,7 @@ const AddOutfit = () => {
         {/* Main Outfit Image (Required) */}
         <div className='flex items-center gap-2 w-full '>
           <label htmlFor="main-outfit-image">
-            <MediaImage src={mainImage ? URL.createObjectURL(mainImage) : assets.upload_icon} alt=""  className='h-14 rounded cursor-pointer'/>
+            <MediaImage src={mainPreviewUrl || assets.upload_icon} alt=""  className='h-14 rounded cursor-pointer'/>
             <input type="file"  id="main-outfit-image" accept="image/*" hidden onChange={e=>setMainImage(e.target.files[0])} />
           </label>
           <p className='text-sm text-gray-500'>Upload main picture of your Outfit (Required)</p>
@@ -112,7 +134,7 @@ const AddOutfit = () => {
               <div key={index} className='flex items-center gap-2'>
                 <label htmlFor={`additional-image-${index}`}>
                   <MediaImage
-                    src={additionalImages[index] ? URL.createObjectURL(additionalImages[index]) : assets.upload_icon} 
+                    src={additionalPreviewUrls[index] || assets.upload_icon} 
                     alt=""  
                     className='h-12 rounded cursor-pointer'
                   />

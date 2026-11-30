@@ -17,8 +17,8 @@ const getAllJobs = async (req, res, next) => {
     if (type) query.type = type;
     
     const options = {
-      page: parseInt(page),
-      limit: parseInt(limit),
+      page: Math.max(1, parseInt(page, 10) || 1),
+      limit: Math.min(100, Math.max(1, parseInt(limit, 10) || 10)),
       sort: { postedAt: -1 }
     };
     
@@ -30,16 +30,8 @@ const getAllJobs = async (req, res, next) => {
     
     const total = await Job.countDocuments(query);
     
-    if (!jobs || jobs.length === 0) {
-      return res.status(404).json({ 
-        message: "No jobs found",
-        data: [],
-        pagination: { page: options.page, limit: options.limit, total: 0 }
-      });
-    }
-    
     return res.status(200).json({ 
-      message: "Jobs retrieved successfully",
+      message: jobs.length ? "Jobs retrieved successfully" : "No jobs found",
       data: jobs,
       pagination: {
         page: options.page,
@@ -276,8 +268,8 @@ const getAllJobsAdmin = async (req, res, next) => {
     if (department) query.department = department;
     
     const options = {
-      page: parseInt(page),
-      limit: parseInt(limit),
+      page: Math.max(1, parseInt(page, 10) || 1),
+      limit: Math.min(100, Math.max(1, parseInt(limit, 10) || 10)),
       sort: { postedAt: -1 }
     };
     

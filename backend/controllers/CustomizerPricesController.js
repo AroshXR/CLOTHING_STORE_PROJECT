@@ -1,42 +1,14 @@
 const mongoose = require("mongoose");
 const CustomizerPrices = require("../models/CustomizerPricesModel");
+const { defaultPrices } = require("../config/commerce");
 
-// Get current customizer prices
+// Get current customizer prices (read-only; falls back to defaults without mutating DB)
 const getCustomizerPrices = async (req, res) => {
     try {
-        let prices = await CustomizerPrices.findOne().sort({ lastUpdated: -1 });
-        
-        // If no prices exist, create default prices
-        if (!prices) {
-        prices = new CustomizerPrices({
-            basePrices: {
-                tshirt: 25
-            },
-            sizePrices: {
-                S: 0,
-                M: 0,
-                L: 3,
-                XL: 5,
-                XXL: 8
-            },
-            presetDesigns: [
-                { id: 1, name: "Design 1", price: 15, preview: "print1", isActive: true },
-                { id: 2, name: "Design 2", price: 20, preview: "print2", isActive: true },
-                { id: 3, name: "Design 3", price: 18, preview: "print3", isActive: true },
-                { id: 4, name: "Design 4", price: 12, preview: "print4", isActive: true },
-                { id: 5, name: "Design 5", price: 10, preview: "print5", isActive: true },
-                { id: 6, name: "Design 6", price: 8, preview: "print6", isActive: true }
-            ],
-            customUploadPrice: 25,
-            updatedBy: req.user?._id
-        });
-            
-            await prices.save();
-        }
-        
+        const prices = await CustomizerPrices.findOne().sort({ lastUpdated: -1 }).lean();
         res.status(200).json({
             status: "ok",
-            data: prices
+            data: prices || defaultPrices
         });
     } catch (error) {
         res.status(500).json({

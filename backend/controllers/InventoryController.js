@@ -85,7 +85,7 @@ exports.importCSV = async (req, res) => {
       try {
         const itemName = read(col.itemName);
         if (!itemName) continue;
-        const supplierName = read(col.supplierName) || 'Unknown';
+        const rawSupplierName = read(col.supplierName);
         const rawQty = read(col.quantity);
         const rawPrice = read(col.unitPrice);
         const rawMin = read(col.minimumStock);
@@ -104,14 +104,14 @@ exports.importCSV = async (req, res) => {
           unit: read(col.unit) || 'pieces',
           unitPrice,
           totalValue: quantity * unitPrice,
-          supplierName,
+          ...(rawSupplierName ? { supplierName: rawSupplierName } : {}),
           category: read(col.category) || 'Materials',
           location: read(col.location) || 'Main Warehouse',
           minimumStock,
           status: computedStatus,
           lastUpdated: new Date()
         };
-        payloads.push(payload);
+        payloads.push({ rawSupplierName, payload });
       } catch (e) {
         errors += 1;
       }
@@ -120,14 +120,14 @@ exports.importCSV = async (req, res) => {
     if (payloads.length) {
       // Deduplicate repeated rows within the same CSV (latest row wins per key)
       const dedupedMap = new Map();
-      for (const payload of payloads) {
-        const dedupKey = payload.supplierName ? `${payload.itemName}::${payload.supplierName}` : `${payload.itemName}::`;
-        dedupedMap.set(dedupKey, payload);
+      for (const entry of payloads) {
+        const dedupKey = entry.rawSupplierName ? `${entry.payload.itemName}::${entry.rawSupplierName}` : `${entry.payload.itemName}::`;
+        dedupedMap.set(dedupKey, entry);
       }
-      const uniquePayloads = [...dedupedMap.values()];
+      const uniqueEntries = [...dedupedMap.values()];
 
       const existingDocs = await MaterialInventory.find({
-        itemName: { $in: uniquePayloads.map(p => p.itemName) }
+        itemName: { $in: uniqueEntries.map(e => e.payload.itemName) }
       }).select('_id itemName supplierName').lean();
       const existingByKey = new Map();
       const existingByName = new Map();
@@ -137,20 +137,21 @@ exports.importCSV = async (req, res) => {
       }
 
       const bulkOps = [];
-      for (const payload of uniquePayloads) {
-        const matchId = payload.supplierName
-          ? existingByKey.get(`${payload.itemName}::${payload.supplierName}`)
+      for (const { rawSupplierName, payload } of uniqueEntries) {
+        const matchId = rawSupplierName
+          ? existingByKey.get(`${payload.itemName}::${rawSupplierName}`)
           : existingByName.get(payload.itemName);
         if (matchId) {
           bulkOps.push({ updateOne: { filter: { _id: matchId }, update: { $set: payload } } });
           updated += 1;
         } else {
-          const validationError = new MaterialInventory(payload).validateSync();
+          const insertDoc = { ...payload, supplierName: rawSupplierName || 'Unknown' };
+          const validationError = new MaterialInventory(insertDoc).validateSync();
           if (validationError) {
             errors += 1;
             continue;
           }
-          bulkOps.push({ insertOne: { document: payload } });
+          bulkOps.push({ insertOne: { document: insertDoc } });
           created += 1;
         }
       }
