@@ -61,7 +61,7 @@ export default function AdminApplicantManagement() {
         const mod = await import('socket.io-client');
         const io = mod.io || mod.default;
         if (!io) throw new Error('socket.io-client not available');
-        const socket = io(API_BASE_URL, { transports: ['websocket'], reconnection: true, auth: { token: localStorage.getItem('token') } });
+        const socket = io(API_BASE_URL || undefined, { transports: ['websocket'], reconnection: true, auth: { token: localStorage.getItem('token') } });
 
         const onChange = () => {
           // Re-fetch while keeping current filter

@@ -71,7 +71,7 @@ export default function CheckoutPage() {
     setSubmitting(true); setError('');
     try {
       const { data } = await axios.post(apiUrl('/payment'), body, { headers: { 'Idempotency-Key': attempt.current.key } });
-      clearPurchasedCart(cart);
+      try { clearPurchasedCart(cart); } catch (storageErr) { console.error('Failed to clear cart after checkout:', storageErr); }
       setResult(data.data);
     } catch (err) {
       setError(err.response?.data?.message || 'The order response was not received. Please retry; the same order will not be created twice.');

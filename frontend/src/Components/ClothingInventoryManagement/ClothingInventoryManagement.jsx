@@ -326,28 +326,10 @@ const ClothingInventoryManagement = () => {
   if (loading) {
     return (
       <div className="clothing-inventory-loading">
-        
         <div className="loading-container">
           <div className="loading-spinner"></div>
           <p>Loading inventory...</p>
         </div>
-
-        {/* Report Toolbar */}
-        <div className="report-toolbar" style={{ position: 'sticky', top: 64, zIndex: 5, background: '#fff', padding: '8px 0', borderBottom: '1px solid #e5e7eb', display: 'flex', gap: 8, alignItems: 'center' }}>
-          <button type="button" className={`btn ${reportMode ? 'btn-secondary' : 'btn-primary'}`} onClick={() => { setReportMode(v => !v); setSelectedIds([]); setReportData(null); setReportError(''); }}>
-            {reportMode ? 'Exit Report Mode' : 'Report Mode'}
-          </button>
-          {reportMode && (
-            <>
-              <button type="button" className="btn btn-secondary" onClick={selectAllInView}>Select All (visible)</button>
-              <button type="button" className="btn btn-primary" onClick={generateReport} disabled={reportLoading}>
-                {reportLoading ? 'Generating...' : `Generate Report (${selectedIds.length} selected)`}
-              </button>
-              {reportError && <span style={{ color: '#b91c1c' }}>{reportError}</span>}
-            </>
-          )}
-        </div>
-        
       </div>
     );
   }
@@ -406,6 +388,22 @@ const ClothingInventoryManagement = () => {
               <option value="draft">Draft</option>
             </select>
           </div>
+        </div>
+
+        {/* Report Toolbar */}
+        <div className="report-toolbar" style={{ position: 'sticky', top: 64, zIndex: 5, background: '#fff', padding: '8px 0', borderBottom: '1px solid #e5e7eb', display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
+          <button type="button" className={`btn ${reportMode ? 'btn-secondary' : 'btn-primary'}`} onClick={() => { setReportMode(v => !v); setSelectedIds([]); setReportData(null); setReportError(''); }}>
+            {reportMode ? 'Exit Report Mode' : 'Report Mode'}
+          </button>
+          {reportMode && (
+            <>
+              <button type="button" className="btn btn-secondary" onClick={selectAllInView}>Select All (visible)</button>
+              <button type="button" className="btn btn-primary" onClick={generateReport} disabled={reportLoading}>
+                {reportLoading ? 'Generating...' : `Generate Report (${selectedIds.length} selected)`}
+              </button>
+              {reportError && <span style={{ color: '#b91c1c' }}>{reportError}</span>}
+            </>
+          )}
         </div>
 
         {/* Add/Edit Form */}

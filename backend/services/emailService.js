@@ -1,23 +1,25 @@
 const nodemailer = require('nodemailer');
-const { getEmailBranding } = require('./siteSettingsService');
+const { getEmailBranding, escapeHtml } = require('./siteSettingsService');
 
 // Email configuration - Try multiple approaches for compatibility
 const getEmailCurrency = () => process.env.CURRENCY || process.env.REACT_APP_CURRENCY || 'Rs.';
+const safeHttpUrl = (value) => (typeof value === 'string' && /^https?:\/\//i.test(value.trim()) ? value.trim() : '');
 
 const getEmailConfig = () => {
   if (process.env.SMTP_HOST) return { host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT) || 587, secure: String(process.env.SMTP_SECURE || '').toLowerCase() === 'true', auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } };
-  // First try: Gmail with App Password (most secure)
-  if (process.env.EMAIL_PASS && process.env.EMAIL_PASS.length === 16 && !process.env.EMAIL_PASS.includes(' ')) {
+  const normalizedPass = String(process.env.EMAIL_PASS || '').replace(/\s+/g, '');
+  // First try: Gmail with 16-char App Password (spaces stripped)
+  if (normalizedPass.length === 16) {
     return {
       service: 'gmail',
       auth: {
         user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS
+        pass: normalizedPass
       }
     };
   }
   
-  // Second try: Gmail SMTP with regular password (less secure, may not work)
+  // Second try: Gmail SMTP with TLS certificate validation enabled
   return {
     host: 'smtp.gmail.com',
     port: 587,
@@ -25,9 +27,6 @@ const getEmailConfig = () => {
     auth: {
       user: process.env.EMAIL_USER,
       pass: process.env.EMAIL_PASS
-    },
-    tls: {
-      rejectUnauthorized: false
     }
   };
 };
@@ -131,17 +130,17 @@ const sendLowStockAlert = async (item, recipientEmail = process.env.STOCK_ALERT_
                 
                 <div class="detail-row">
                   <span class="detail-label">Item Name:</span>
-                  <span class="detail-value"><strong>${item.itemName}</strong></span>
+                  <span class="detail-value"><strong>${escapeHtml(item.itemName)}</strong></span>
                 </div>
                 
                 <div class="detail-row">
                   <span class="detail-label">Current Stock:</span>
-                  <span class="detail-value urgent">${item.quantity} ${item.unit}</span>
+                  <span class="detail-value urgent">${escapeHtml(item.quantity)} ${escapeHtml(item.unit)}</span>
                 </div>
                 
                 <div class="detail-row">
                   <span class="detail-label">Minimum Stock Level:</span>
-                  <span class="detail-value">${item.minimumStock} ${item.unit}</span>
+                  <span class="detail-value">${escapeHtml(item.minimumStock)} ${escapeHtml(item.unit)}</span>
                 </div>
                 
                 <div class="detail-row">
@@ -153,27 +152,27 @@ const sendLowStockAlert = async (item, recipientEmail = process.env.STOCK_ALERT_
                 
                 <div class="detail-row">
                   <span class="detail-label">Category:</span>
-                  <span class="detail-value">${item.category}</span>
+                  <span class="detail-value">${escapeHtml(item.category)}</span>
                 </div>
                 
                 <div class="detail-row">
                   <span class="detail-label">Location:</span>
-                  <span class="detail-value">${item.location}</span>
+                  <span class="detail-value">${escapeHtml(item.location)}</span>
                 </div>
                 
                 <div class="detail-row">
                   <span class="detail-label">Supplier:</span>
-                  <span class="detail-value">${item.supplierName}</span>
+                  <span class="detail-value">${escapeHtml(item.supplierName)}</span>
                 </div>
                 
                 <div class="detail-row">
                   <span class="detail-label">Unit Price:</span>
-                  <span class="detail-value">$${item.unitPrice.toFixed(2)}</span>
+                  <span class="detail-value">$${Number(item.unitPrice || 0).toFixed(2)}</span>
                 </div>
                 
                 <div class="detail-row">
                   <span class="detail-label">Last Updated:</span>
-                  <span class="detail-value">${new Date(item.lastUpdated).toLocaleString()}</span>
+                  <span class="detail-value">${escapeHtml(new Date(item.lastUpdated).toLocaleString())}</span>
                 </div>
               </div>
               
@@ -181,7 +180,7 @@ const sendLowStockAlert = async (item, recipientEmail = process.env.STOCK_ALERT_
                 <h3 style="margin-top: 0; color: #1e40af;">Recommended Actions</h3>
                 <ul style="margin: 0; padding-left: 20px;">
                   <li><strong>Immediate:</strong> Check current production requirements</li>
-                  <li><strong>Contact Supplier:</strong> Place urgent reorder with ${item.supplierName}</li>
+                  <li><strong>Contact Supplier:</strong> Place urgent reorder with ${escapeHtml(item.supplierName)}</li>
                   <li><strong>Review:</strong> Consider increasing minimum stock level</li>
                   <li><strong>Monitor:</strong> Track usage patterns for better forecasting</li>
                   ${item.status === 'out_of_stock' ? '<li class="urgent"><strong>CRITICAL:</strong> Production may be affected - prioritize reorder</li>' : ''}
@@ -276,10 +275,10 @@ const sendBulkLowStockAlerts = async (items, recipientEmail = process.env.STOCK_
                   <tbody>
                     ${outOfStockItems.map(item => `
                       <tr>
-                        <td><strong>${item.itemName}</strong></td>
-                        <td>${item.category}</td>
-                        <td>${item.supplierName}</td>
-                        <td>${item.minimumStock} ${item.unit}</td>
+                        <td><strong>${escapeHtml(item.itemName)}</strong></td>
+                        <td>${escapeHtml(item.category)}</td>
+                        <td>${escapeHtml(item.supplierName)}</td>
+                        <td>${escapeHtml(item.minimumStock)} ${escapeHtml(item.unit)}</td>
                         <td class="status-out">OUT OF STOCK</td>
                       </tr>
                     `).join('')}
@@ -302,11 +301,11 @@ const sendBulkLowStockAlerts = async (items, recipientEmail = process.env.STOCK_
                   <tbody>
                     ${lowStockItems.map(item => `
                       <tr>
-                        <td><strong>${item.itemName}</strong></td>
-                        <td class="status-low">${item.quantity} ${item.unit}</td>
-                        <td>${item.minimumStock} ${item.unit}</td>
-                        <td>${item.category}</td>
-                        <td>${item.supplierName}</td>
+                        <td><strong>${escapeHtml(item.itemName)}</strong></td>
+                        <td class="status-low">${escapeHtml(item.quantity)} ${escapeHtml(item.unit)}</td>
+                        <td>${escapeHtml(item.minimumStock)} ${escapeHtml(item.unit)}</td>
+                        <td>${escapeHtml(item.category)}</td>
+                        <td>${escapeHtml(item.supplierName)}</td>
                       </tr>
                     `).join('')}
                   </tbody>
@@ -449,8 +448,8 @@ const sendPayOnReturnEmail = async (booking, recipientEmail) => {
                 </p>
               </div>
               
-              ${booking.outfit?.image ? `
-                <img src="${booking.outfit.image}" alt="Outfit" class="outfit-image" />
+              ${safeHttpUrl(booking.outfit?.image) ? `
+                <img src="${escapeHtml(safeHttpUrl(booking.outfit.image))}" alt="Outfit" class="outfit-image" />
               ` : ''}
               
               <div style="margin: 30px 0;">
@@ -460,22 +459,22 @@ const sendPayOnReturnEmail = async (booking, recipientEmail) => {
                 
                 <div class="detail-row">
                   <span class="detail-label">Brand:</span>
-                  <span class="detail-value">${booking.outfit?.brand || 'N/A'}</span>
+                  <span class="detail-value">${escapeHtml(booking.outfit?.brand || 'N/A')}</span>
                 </div>
                 
                 <div class="detail-row">
                   <span class="detail-label">Model:</span>
-                  <span class="detail-value">${booking.outfit?.model || 'N/A'}</span>
+                  <span class="detail-value">${escapeHtml(booking.outfit?.model || 'N/A')}</span>
                 </div>
                 
                 <div class="detail-row">
                   <span class="detail-label">Category:</span>
-                  <span class="detail-value">${booking.outfit?.category || 'N/A'}</span>
+                  <span class="detail-value">${escapeHtml(booking.outfit?.category || 'N/A')}</span>
                 </div>
                 
                 <div class="detail-row">
                   <span class="detail-label">Location:</span>
-                  <span class="detail-value">${booking.outfit?.location || 'N/A'}</span>
+                  <span class="detail-value">${escapeHtml(booking.outfit?.location || 'N/A')}</span>
                 </div>
               </div>
               
@@ -515,17 +514,17 @@ const sendPayOnReturnEmail = async (booking, recipientEmail) => {
                 
                 <div class="detail-row">
                   <span class="detail-label">Name:</span>
-                  <span class="detail-value">${booking.user?.username || 'N/A'}</span>
+                  <span class="detail-value">${escapeHtml(booking.user?.username || 'N/A')}</span>
                 </div>
                 
                 <div class="detail-row">
                   <span class="detail-label">Email:</span>
-                  <span class="detail-value">${booking.email}</span>
+                  <span class="detail-value">${escapeHtml(booking.email)}</span>
                 </div>
                 
                 <div class="detail-row">
                   <span class="detail-label">Phone:</span>
-                  <span class="detail-value">${booking.phone}</span>
+                  <span class="detail-value">${escapeHtml(booking.phone)}</span>
                 </div>
               </div>
               
@@ -606,6 +605,10 @@ const sendReturnReminderEmail = async (booking, recipientEmail, prefetchedBrand 
       reminderType = 'OVERDUE - Late Return';
       urgencyClass = 'overdue-reminder';
       reminderMessage = 'Your rental item is OVERDUE. Additional charges are now being applied.';
+    } else {
+      reminderType = `REMINDER - Return in ${daysUntilReturn} Days`;
+      urgencyClass = 'early-reminder';
+      reminderMessage = `Friendly reminder: Your rental item is scheduled for return in ${daysUntilReturn} days.`;
     }
 
     const emailResult = await getTransporter().sendMail({
@@ -756,32 +759,32 @@ const sendReturnReminderEmail = async (booking, recipientEmail, prefetchedBrand 
                 
                 <div class="detail-row">
                   <span class="detail-label">Outfit Brand:</span>
-                  <span class="detail-value">${booking.outfit?.brand || 'N/A'}</span>
+                  <span class="detail-value">${escapeHtml(booking.outfit?.brand || 'N/A')}</span>
                 </div>
                 
                 <div class="detail-row">
                   <span class="detail-label">Outfit Model:</span>
-                  <span class="detail-value">${booking.outfit?.model || 'N/A'}</span>
+                  <span class="detail-value">${escapeHtml(booking.outfit?.model || 'N/A')}</span>
                 </div>
                 
                 <div class="detail-row">
                   <span class="detail-label">Category:</span>
-                  <span class="detail-value">${booking.outfit?.category || 'N/A'}</span>
+                  <span class="detail-value">${escapeHtml(booking.outfit?.category || 'N/A')}</span>
                 </div>
                 
                 <div class="detail-row">
                   <span class="detail-label">Rental Price:</span>
-                  <span class="detail-value">${getEmailCurrency()} ${booking.price.toFixed(2)}</span>
+                  <span class="detail-value">${escapeHtml(getEmailCurrency())} ${Number(booking.price || 0).toFixed(2)}</span>
                 </div>
                 
                 <div class="detail-row">
                   <span class="detail-label">Customer Name:</span>
-                  <span class="detail-value">${booking.user?.username || 'N/A'}</span>
+                  <span class="detail-value">${escapeHtml(booking.user?.username || 'N/A')}</span>
                 </div>
                 
                 <div class="detail-row">
                   <span class="detail-label">Phone:</span>
-                  <span class="detail-value">${booking.phone}</span>
+                  <span class="detail-value">${escapeHtml(booking.phone)}</span>
                 </div>
               </div>
               

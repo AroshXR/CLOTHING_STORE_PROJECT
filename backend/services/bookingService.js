@@ -46,16 +46,24 @@ exports.create = async (user, body, document) => {
 exports.update = async (user, id, body, document) => {
   if (!mongoose.isValidObjectId(id)) throw new HttpError(400, 'Invalid booking ID');
   const period = dates(body.reservationDate, body.returnDate), details = contact(body);
-  return runTransaction(async session => {
+  let previousDocument = null;
+  const updated = await runTransaction(async session => {
     const booking = await Booking.findOne({ _id: id, user: user._id, status: 'pending', paymentStatus: { $nin: ['pending', 'paid'] } }).session(session);
     if (!booking) throw new HttpError(409, 'Only your pending unpaid booking can be edited');
     const outfit = await reserveOutfit(booking.outfit, period, session, booking._id);
     booking.reservationDate = period.reservationDate; booking.returnDate = period.returnDate;
     booking.email = details.email; booking.phone = details.phone; booking.price = money(outfit.pricePerDay * period.days);
-    if (document) booking.document = document.path;
+    if (document) {
+      previousDocument = booking.document;
+      booking.document = document.path;
+    }
     await booking.save({ session });
     return booking;
   });
+  if (previousDocument && previousDocument !== document?.path) {
+    require('fs').promises.unlink(previousDocument).catch(() => {});
+  }
+  return updated;
 };
 exports.changeStatus = async (user, id, status) => {
   if (!mongoose.isValidObjectId(id) || !['confirmed', 'cancelled'].includes(status)) throw new HttpError(400, 'Invalid booking status');
@@ -74,6 +82,9 @@ exports.remove = async (user, id) => {
   if (!mongoose.isValidObjectId(id)) throw new HttpError(400, 'Invalid booking ID');
   const booking = await Booking.findOneAndDelete({ _id: id, user: user._id, status: 'pending', paymentStatus: { $nin: ['pending', 'paid'] } });
   if (!booking) throw new HttpError(409, 'Only your pending unpaid bookings can be deleted');
+  if (typeof booking.document === 'string' && booking.document) {
+    require('fs').promises.unlink(booking.document).catch(() => {});
+  }
 };
 exports.recordCollection = async (user, id) => {
   if (!mongoose.isValidObjectId(id)) throw new HttpError(400, 'Invalid booking ID');

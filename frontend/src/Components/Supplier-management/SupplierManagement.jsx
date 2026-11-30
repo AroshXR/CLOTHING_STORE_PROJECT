@@ -81,9 +81,10 @@ export default function SupplierManagement() {
     if (!data.phone || !data.phone.trim()) {
       errors.phone = "Phone number is required"
     } else {
-      const phoneRegex = /^[\+]?[0-9\s\-\(\)]{10,10}$/
-      if (!phoneRegex.test(data.phone.trim())) {
-        errors.phone = "Please enter a valid phone number (10 digits, may include )"
+      const digits = data.phone.trim().replace(/\D/g, "")
+      const phoneRegex = /^[\+]?[0-9\s\-\(\)]{10,20}$/
+      if (!phoneRegex.test(data.phone.trim()) || digits.length < 10 || digits.length > 15) {
+        errors.phone = "Please enter a valid phone number (10-15 digits)"
       }
     }
 
@@ -559,19 +560,19 @@ export default function SupplierManagement() {
           console.log('Supplier created successfully:', newSupplier)
         }
       } else if (modalType === "order") {
+        const supplier = suppliers.find((s) => s._id === formData.supplierId)
+        const formattedItems = formatItemsForBackend(orderItems)
+        const calculatedTotal = calculateTotalFromItems(orderItems)
+        const orderData = {
+          ...formData,
+          supplierId: formData.supplierId,
+          supplierName: supplier ? supplier.name : (formData.supplierName || ""),
+          total: calculatedTotal > 0 ? calculatedTotal : (Number(formData.total) || 0),
+          items: formattedItems || formData.items || "",
+        }
         if (editingItem) {
-          await updateOrder(editingItem._id, formData)
+          await updateOrder(editingItem._id, orderData)
         } else {
-          const supplier = suppliers.find((s) => s._id === formData.supplierId)
-          const formattedItems = formatItemsForBackend(orderItems)
-          const calculatedTotal = calculateTotalFromItems(orderItems)
-          const orderData = {
-            ...formData,
-            supplierId: formData.supplierId,
-            supplierName: supplier ? supplier.name : "",
-            total: calculatedTotal,
-            items: formattedItems,
-          }
           await createOrder(orderData)
         }
       }

@@ -7,7 +7,10 @@ exports.getAll = async (req, res) => {
     const { status = 'active', q, category, brand, material, color, size, minPrice, maxPrice } = req.query;
     const query = {};
     query.status = isAdmin(req.user) ? status : 'active';
-    if (q) query.name = { $regex: q, $options: 'i' };
+    if (typeof q === 'string' && q.trim()) {
+      const safeQ = q.trim().slice(0, 200).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      query.name = { $regex: safeQ, $options: 'i' };
+    }
     if (category) query.category = category;
     if (brand) query.brand = brand;
     if (material) query.material = material;

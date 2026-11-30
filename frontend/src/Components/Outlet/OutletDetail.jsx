@@ -34,9 +34,18 @@ export default function OutletDetail() {
     try {
       const cart = JSON.parse(localStorage.getItem('outletCart') || '[]');
       if (!Array.isArray(cart)) throw new Error('Invalid cart');
-      const existing = cart.find(line => line._id === item._id);
-      if (existing) { existing.quantity = (existing.quantity || 1) + 1; existing.totalPrice = existing.quantity * (existing.price || 0); if (!existing.size) existing.size = selectedSize; if (!existing.color) existing.color = selectedColor; }
-      else cart.push({ _id: item._id, name: item.name, price: item.price, quantity: 1, imageUrl: item.imageUrl, totalPrice: item.price, size: selectedSize || null, color: selectedColor || null });
+      const norm = v => (v && v !== 'N/A' ? String(v) : null);
+      const targetSize = norm(selectedSize), targetColor = norm(selectedColor);
+      const existing = cart.find(line =>
+        line &&
+        line.type !== 'booking' &&
+        line.kind !== 'booking' &&
+        String(line._id || line.id) === String(item._id) &&
+        norm(line.size) === targetSize &&
+        norm(line.color) === targetColor
+      );
+      if (existing) { existing.quantity = (existing.quantity || 1) + 1; existing.totalPrice = existing.quantity * (existing.price || 0); }
+      else cart.push({ _id: item._id, name: item.name, price: item.price, quantity: 1, imageUrl: item.imageUrl, totalPrice: item.price, size: targetSize, color: targetColor });
       localStorage.setItem('outletCart', JSON.stringify(cart)); navigate('/orderManagement');
     } catch (_) { setActionError('This piece could not be added to your cart. Please try again.'); }
   }

@@ -45,9 +45,12 @@ const closePdfBrowser = async () => {
 const checkAvailabilityOfOutfit = async (req, res) => {
     try {
         const { location, reservationDate, returnDate } = req.body;
+        if (typeof location !== 'string' || !location.trim() || typeof reservationDate !== 'string' || typeof returnDate !== 'string') {
+            return res.status(400).json({ success: false, message: 'Valid location, reservationDate, and returnDate are required' });
+        }
 
         // Fetch all available outfits for the given location
-        const outfits = await Outfit.find({ location, isAvailable: true });
+        const outfits = await Outfit.find({ location: location.trim(), isAvailable: true });
         const bookedIds = outfits.length
             ? new Set((await Booking.distinct('outfit', {
                 outfit: { $in: outfits.map(o => o._id) },

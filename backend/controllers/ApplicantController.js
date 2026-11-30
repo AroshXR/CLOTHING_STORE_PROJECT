@@ -57,7 +57,12 @@ const getAllApplicants = async (req, res, next) => {
     const { status, gmail, page = 1, limit = 10 } = req.query;
     
     let query = {};
-    if (!isAdmin(req.user)) query.gmail = req.user.email.toLowerCase();
+    if (!isAdmin(req.user)) {
+      query.$or = [
+        { userId: req.user._id },
+        { userId: { $exists: false }, gmail: req.user.email.toLowerCase() }
+      ];
+    }
     if (status && ['pending', 'approved', 'rejected'].includes(status)) {
       query.status = status;
     }
@@ -100,16 +105,19 @@ const getAllApplicants = async (req, res, next) => {
   }
 };
 
+const unlinkUploadedResume = (filePath) => {
+  if (!filePath) return;
+  require('fs').promises.unlink(filePath).catch(() => {});
+};
+
 // Add a new applicant
 const addApplicant = async (req, res, next) => {
   try {
-    console.log('Request body:', req.body);
-    console.log('Request file:', req.file);
-    
     const { 
-      name, gmail, age, address, phone, position, department, 
+      name, gmail: rawGmail, age, address, phone, position, department, 
       experience, education, skills, coverLetter 
     } = req.body;
+    const gmail = rawGmail || req.user?.email || '';
     
     // Validate input
     const validationErrors = validateApplicantInput({ 
@@ -117,6 +125,7 @@ const addApplicant = async (req, res, next) => {
       experience, education, skills, coverLetter 
     });
     if (validationErrors.length > 0) {
+      unlinkUploadedResume(req.file?.path);
       return res.status(400).json({ 
         message: "Validation failed",
         errors: validationErrors
@@ -126,6 +135,7 @@ const addApplicant = async (req, res, next) => {
     // Check if applicant with same email already exists
     const existingApplicant = await Applicant.findOne({ gmail: gmail.toLowerCase() });
     if (existingApplicant) {
+      unlinkUploadedResume(req.file?.path);
       return res.status(409).json({ 
         message: "An applicant with this email already exists" 
       });
@@ -143,18 +153,15 @@ const addApplicant = async (req, res, next) => {
     }
     
     const applicantData = { 
+      userId: req.user?._id,
       name, gmail, age, address, position, department, 
       experience, education, skills, coverLetter 
     };
     if (phone) applicantData.phone = phone;
     if (resumeData) applicantData.resume = resumeData;
     
-    console.log('Applicant data to save:', applicantData);
-    
     const applicant = new Applicant(applicantData);
     const savedApplicant = await applicant.save();
-    
-    console.log('Saved applicant:', savedApplicant);
     
     // Notify listeners (admin dashboards) that a new applicant was created
     try {
@@ -167,6 +174,7 @@ const addApplicant = async (req, res, next) => {
       data: savedApplicant
     });
   } catch (err) {
+    unlinkUploadedResume(req.file?.path);
     console.error("Error in addApplicant:", err);
     
     if (err.name === 'ValidationError') {
@@ -387,6 +395,10 @@ const deleteApplicant = async (req, res, next) => {
     if (!deletedApplicant) {
       return res.status(404).json({ message: "Applicant not found" });
     }
+    if (deletedApplicant.resume?.filename) {
+      const resumePath = require('path').join(__dirname, '..', 'uploads', 'resumes', require('path').basename(deletedApplicant.resume.filename));
+      unlinkUploadedResume(resumePath);
+    }
     
     // Emit delete event
     try {
@@ -510,6 +522,7 @@ Stay tuned for further updates! 📬`;
     }
 
     // Notify applicant via email
+    const { escapeHtml } = require("../services/siteSettingsService");
     const subject = `Application Status Update - ${status.toUpperCase()}`;
     const messageText = statusMessage || `Your application for the position of ${updatedApplicant.position} has been ${status}.`;
     const html = `
@@ -517,11 +530,11 @@ Stay tuned for further updates! 📬`;
         <h2 style="color: #333; border-bottom: 2px solid #007bff; padding-bottom: 10px;">
           Application Status Update
         </h2>
-        <p>Dear ${updatedApplicant.name},</p>
+        <p>Dear ${escapeHtml(updatedApplicant.name)},</p>
         <p>We hope this email finds you well. We would like to inform you about the status of your application.</p>
         <div style="background-color: #f8f9fa; padding: 20px; border-left: 4px solid #007bff; margin: 20px 0;">
-          <h3 style="color: #007bff; margin-top: 0;">Status: ${status.toUpperCase()}</h3>
-          <p style="margin-bottom: 0;">${messageText}</p>
+          <h3 style="color: #007bff; margin-top: 0;">Status: ${escapeHtml(String(status || '').toUpperCase())}</h3>
+          <p style="margin-bottom: 0;">${escapeHtml(messageText)}</p>
         </div>
         ${status === 'approved' ? `
           <p>Congratulations! We are excited about the possibility of you joining our team. Our HR team will be in touch with you soon regarding the next steps.</p>
@@ -679,28 +692,30 @@ Good luck! We're excited to meet you! 🚀`;
       console.warn("⚠️ Failed to create interview notification:", notifyErr?.message);
     }
 
+    const { escapeHtml } = require("../services/siteSettingsService");
+    const safeMeetingUrl = typeof meetingLink === 'string' && /^https?:\/\//i.test(meetingLink.trim()) ? meetingLink.trim() : '';
     const interviewTime = new Date(interview.scheduledAt).toLocaleString();
     const subject = `Interview Scheduled - ${updatedApplicant.position}`;
-    const details = `Time: ${interviewTime}${location ? `, Location: ${location}` : ""}${meetingLink ? `, Link: ${meetingLink}` : ""}`;
+    const details = `Time: ${interviewTime}${location ? `, Location: ${location}` : ""}${safeMeetingUrl ? `, Link: ${safeMeetingUrl}` : ""}`;
     const text = `Dear ${updatedApplicant.name},\n\nYour interview has been scheduled. ${details}.\n\n${notes ? `Notes: ${notes}\n\n` : ""}Regards,\nHR Team`;
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <h2 style="color: #333; border-bottom: 2px solid #28a745; padding-bottom: 10px;">
           Interview Scheduled
         </h2>
-        <p>Dear ${updatedApplicant.name},</p>
-        <p>Great news! We are pleased to inform you that your interview has been scheduled for the position of <strong>${updatedApplicant.position}</strong>.</p>
+        <p>Dear ${escapeHtml(updatedApplicant.name)},</p>
+        <p>Great news! We are pleased to inform you that your interview has been scheduled for the position of <strong>${escapeHtml(updatedApplicant.position)}</strong>.</p>
         <div style="background-color: #f8f9fa; padding: 20px; border-left: 4px solid #28a745; margin: 20px 0;">
           <h3 style="color: #28a745; margin-top: 0;">Interview Details</h3>
-          <p><strong>Date & Time:</strong> ${interviewTime}</p>
-          ${location ? `<p><strong>Location:</strong> ${location}</p>` : ''}
-          ${meetingLink ? `<p><strong>Meeting Link:</strong> <a href="${meetingLink}" style="color: #007bff;">${meetingLink}</a></p>` : ''}
-          ${mode ? `<p><strong>Mode:</strong> ${mode}</p>` : ''}
+          <p><strong>Date & Time:</strong> ${escapeHtml(interviewTime)}</p>
+          ${location ? `<p><strong>Location:</strong> ${escapeHtml(location)}</p>` : ''}
+          ${safeMeetingUrl ? `<p><strong>Meeting Link:</strong> <a href="${escapeHtml(safeMeetingUrl)}" style="color: #007bff;">${escapeHtml(safeMeetingUrl)}</a></p>` : ''}
+          ${mode ? `<p><strong>Mode:</strong> ${escapeHtml(mode)}</p>` : ''}
         </div>
         ${notes ? `
           <div style="background-color: #fff3cd; padding: 15px; border-left: 4px solid #ffc107; margin: 20px 0;">
             <h4 style="color: #856404; margin-top: 0;">Additional Notes</h4>
-            <p style="margin-bottom: 0;">${notes}</p>
+            <p style="margin-bottom: 0;">${escapeHtml(notes)}</p>
           </div>
         ` : ''}
         <div style="background-color: #d1ecf1; padding: 15px; border-left: 4px solid #17a2b8; margin: 20px 0;">

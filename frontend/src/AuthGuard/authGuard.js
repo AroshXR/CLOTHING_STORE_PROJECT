@@ -66,7 +66,9 @@ export const AuthProvider = ({ children }) => {
             return true;
         } catch (error) {
             console.error('Failed to refresh auth state:', error);
-            clearAuthState();
+            if (error?.response?.status === 401) {
+                clearAuthState();
+            }
             return false;
         }
     };
@@ -109,6 +111,12 @@ export const AuthProvider = ({ children }) => {
 
     const logout = () => {
         clearAuthState();
+        ['outletCart', 'editItemData', 'jobApplications'].forEach((key) => {
+            try { localStorage.removeItem(key); } catch (_) {}
+        });
+        ['directPurchase', 'customizer-draft'].forEach((key) => {
+            try { sessionStorage.removeItem(key); } catch (_) {}
+        });
     };
 
     const isAuthenticated = () => Boolean(token && currentUser);

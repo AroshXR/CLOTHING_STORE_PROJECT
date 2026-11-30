@@ -80,10 +80,24 @@ function App() {
         <Route path="/unauthorized" element={<Unauthorized />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/terms" element={<TermsConditions />} />
-        <Route path="/orderSummary" element={<OrderSummaryPage />} />
+        <Route
+          path="/orderSummary"
+          element={(
+            <ProtectedRoute allowedUserTypes="Admin">
+              <OrderSummaryPage />
+            </ProtectedRoute>
+          )}
+        />
 
         {/* Applicant and informational routes */}
-        <Route path="/applicant-dashboard" element={<ApplicantDashboard />} />
+        <Route
+          path="/applicant-dashboard"
+          element={(
+            <ProtectedRoute allowedUserTypes={["Applicant", "Admin"]}>
+              <ApplicantDashboard />
+            </ProtectedRoute>
+          )}
+        />
         <Route path="/color-guide" element={<SkinToneColorGuide />} />
 
         {/* Authenticated customer & applicant routes */}
@@ -98,7 +112,7 @@ function App() {
         <Route
           path="/orderManagement"
           element={(
-            <ProtectedRoute allowedUserTypes={["Customer", "Applicant"]}>
+            <ProtectedRoute allowedUserTypes={["Customer", "Applicant", "Admin"]}>
               <OrderManagement />
             </ProtectedRoute>
           )}
@@ -106,7 +120,7 @@ function App() {
         <Route
           path="/paymentManagement"
           element={(
-            <ProtectedRoute allowedUserTypes={["Customer", "Applicant"]}>
+            <ProtectedRoute allowedUserTypes={["Customer", "Applicant", "Admin"]}>
               <PaymentManagement />
             </ProtectedRoute>
           )}
@@ -271,7 +285,7 @@ function App() {
         <Route 
           path='/my-bookings' 
           element={
-            <ProtectedRoute allowedUserTypes={["Customer", "Applicant"]}>
+            <ProtectedRoute allowedUserTypes={["Customer", "Applicant", "Admin"]}>
               <MyBookings />
             </ProtectedRoute>
           }
@@ -279,7 +293,7 @@ function App() {
         <Route 
           path='/edit-booking/:bookingId' 
           element={
-            <ProtectedRoute allowedUserTypes={["Customer", "Applicant"]}>
+            <ProtectedRoute allowedUserTypes={["Customer", "Applicant", "Admin"]}>
               <EditBooking />
             </ProtectedRoute>
           }

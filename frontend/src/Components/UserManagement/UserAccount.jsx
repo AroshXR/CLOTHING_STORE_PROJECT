@@ -387,7 +387,7 @@ const UserAccount = () => {
                         <button
                             type="button"
                             className="header-nav-btn primary"
-                            onClick={() => navigate('/userHome')}
+                            onClick={() => navigate(currentUser?.type === 'Admin' ? '/admin-hub' : currentUser?.type === 'Tailor' ? '/tailorHome' : '/userHome')}
                         >
                             Next <UIIcon className="bx bx-arrow-forward"></UIIcon>
                         </button>

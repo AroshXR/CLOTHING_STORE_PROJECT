@@ -79,8 +79,8 @@ const addOutfit = async (req, res) => {
 //API to list owner Outfits
 const getOwnerOutfits = async (req, res) => {
     try {
-        const { _id } = req.user;
-        const outfits = await Outfit.find({ owner: _id, archivedAt: null }).lean();
+        const query = isAdmin(req.user) ? { archivedAt: null } : { owner: req.user._id, archivedAt: null };
+        const outfits = await Outfit.find(query).lean();
         res.json({ success: true, outfits });
     } catch (error) {
         console.log(error.message);
@@ -102,25 +102,34 @@ const getAllOutfits = async (req, res) => {
             if (minPrice) query.pricePerDay.$gte = Number(minPrice);
             if (maxPrice) query.pricePerDay.$lte = Number(maxPrice);
         }
-        if (search) {
+        if (typeof search === 'string' && search.trim()) {
+            const safeSearch = search.trim().slice(0, 200).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             query.$or = [
-                { brand: { $regex: search, $options: 'i' } },
-                { model: { $regex: search, $options: 'i' } },
-                { description: { $regex: search, $options: 'i' } }
+                { brand: { $regex: safeSearch, $options: 'i' } },
+                { model: { $regex: safeSearch, $options: 'i' } },
+                { description: { $regex: safeSearch, $options: 'i' } }
             ];
         }
         
         // Get all outfits matching the query
         let outfits = await Outfit.find(query).populate('owner', 'username email').lean();
         
-        // Filter out outfits with pending or confirmed bookings in one query
-        const bookedIds = outfits.length
-            ? new Set((await Booking.distinct('outfit', {
-                outfit: { $in: outfits.map(o => o._id) },
-                status: { $in: ['pending', 'confirmed'] }
-            })).map(String))
-            : new Set();
-        const availableOutfits = outfits.filter(outfit => !bookedIds.has(String(outfit._id)));
+        // Only exclude outfits with overlapping bookings when a date range is requested
+        const { reservationDate, returnDate } = req.query;
+        let availableOutfits = outfits;
+        if (typeof reservationDate === 'string' && typeof returnDate === 'string' && reservationDate && returnDate && outfits.length) {
+            const start = new Date(reservationDate);
+            const end = new Date(returnDate);
+            if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) {
+                const bookedIds = new Set((await Booking.distinct('outfit', {
+                    outfit: { $in: outfits.map(o => o._id) },
+                    status: { $in: ['pending', 'confirmed'] },
+                    reservationDate: { $lte: end },
+                    returnDate: { $gte: start }
+                })).map(String));
+                availableOutfits = outfits.filter(outfit => !bookedIds.has(String(outfit._id)));
+            }
+        }
         
         res.json({ success: true, outfits: availableOutfits });
     } catch (error) {
@@ -139,9 +148,9 @@ const toggleOutfitAvailability = async (req, res) => {
             return res.json({ success: false, message: "Outfit not found" });
         }
 
-        // Checking if the outfit belongs to the user
-        if (outfit.owner.toString() !== _id.toString()) {
-            return res.json({ success: false, message: "Unauthorized" });
+        // Checking if the outfit belongs to the user or caller is an admin
+        if (!isAdmin(req.user) && String(outfit.owner || '') !== String(_id)) {
+            return res.status(403).json({ success: false, message: "Unauthorized" });
         }
         outfit.isAvailable = !outfit.isAvailable;
         await outfit.save();
@@ -271,7 +280,8 @@ const getOutfitById = async (req, res) => {
         const { outfitId } = req.params;
         const { _id } = req.user;
 
-        const outfit = await Outfit.findOne({ _id: outfitId, owner: _id });
+        const filter = isAdmin(req.user) ? { _id: outfitId } : { _id: outfitId, owner: _id };
+        const outfit = await Outfit.findOne(filter);
         
         if (!outfit) {
             return res.json({ success: false, message: "Outfit not found or you don't have permission to edit it" });
@@ -298,8 +308,8 @@ const updateOutfit = async (req, res) => {
         }
         const files = req.files;
 
-        // Verify outfit belongs to the user
-        const existingOutfit = await Outfit.findOne({ _id: outfitId, owner: _id });
+        // Verify outfit belongs to the user or caller is admin
+        const existingOutfit = await Outfit.findOne(isAdmin(req.user) ? { _id: outfitId } : { _id: outfitId, owner: _id });
         if (!existingOutfit) {
             return res.json({ success: false, message: "Outfit not found or you don't have permission to edit it" });
         }

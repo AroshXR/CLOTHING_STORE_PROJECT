@@ -3,8 +3,8 @@ const Booking = require('../models/Booking');
 const { sendReturnReminderEmail } = require('./emailService');
 const { getEmailBranding } = require('./siteSettingsService');
 
-// Track sent reminders to avoid duplicates
-const sentReminders = new Set();
+// Track sent reminders by bookingId + send day to allow 2-day, 1-day, and 0-day reminders
+const sentReminders = new Map();
 
 // Function to check and send return reminders
 const checkReturnReminders = async () => {
@@ -12,6 +12,7 @@ const checkReturnReminders = async () => {
     console.log('Checking for bookings that need return reminders...');
     
     const today = new Date();
+    const todayKey = today.toISOString().slice(0, 10);
     const twoDaysFromNow = new Date(today);
     twoDaysFromNow.setDate(twoDaysFromNow.getDate() + 2);
     
@@ -33,7 +34,7 @@ const checkReturnReminders = async () => {
     const pendingReminders = upcomingReturns
       .map(booking => ({
         booking,
-        reminderKey: `${booking._id}_${new Date(booking.returnDate).toDateString()}`
+        reminderKey: `${booking._id}_${todayKey}`
       }))
       .filter(({ reminderKey }) => !sentReminders.has(reminderKey));
 
@@ -46,7 +47,7 @@ const checkReturnReminders = async () => {
         const { booking, reminderKey } = pendingReminders[idx];
         const shortId = booking._id.toString().slice(-6);
         if (entry.status === 'fulfilled' && entry.value?.success) {
-          sentReminders.add(reminderKey);
+          sentReminders.set(reminderKey, Date.now());
           console.log(`Return reminder sent for booking #${shortId} to ${booking.email}`);
         } else {
           const reason = entry.status === 'rejected' ? entry.reason?.message : entry.value?.error;
@@ -56,13 +57,9 @@ const checkReturnReminders = async () => {
     }
     
     // Clean up old reminder keys (older than 7 days)
-    const weekAgo = new Date();
-    weekAgo.setDate(weekAgo.getDate() - 7);
-    
-    for (const key of sentReminders) {
-      const [bookingId, dateString] = key.split('_');
-      const reminderDate = new Date(dateString);
-      if (reminderDate < weekAgo) {
+    const weekAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    for (const [key, sentAt] of sentReminders.entries()) {
+      if (sentAt < weekAgoMs) {
         sentReminders.delete(key);
       }
     }

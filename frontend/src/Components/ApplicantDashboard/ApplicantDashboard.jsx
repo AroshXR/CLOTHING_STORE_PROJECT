@@ -142,11 +142,20 @@ const ApplicantDashboard = () => {
       .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
       .join(' ');
 
+  const readStoredApplications = () => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem('jobApplications') || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+
   useEffect(() => {
     // Load any locally stored applications first as a baseline
-    const storedApplications = localStorage.getItem('jobApplications');
-    if (storedApplications) {
-      setApplications(JSON.parse(storedApplications));
+    const stored = readStoredApplications();
+    if (stored.length) {
+      setApplications(stored);
     }
     setLoading(false);
   }, []);
@@ -187,11 +196,10 @@ const ApplicantDashboard = () => {
       setApplications(list);
     } catch (e) {
       // Fallback to local search
-      const storedApplications = localStorage.getItem('jobApplications');
-      if (storedApplications) {
-        const allApplications = JSON.parse(storedApplications);
+      const allApplications = readStoredApplications();
+      if (allApplications.length) {
         const userApplications = allApplications.filter((app) =>
-          app.gmail && app.gmail.toLowerCase() === email.toLowerCase()
+          app?.gmail && app.gmail.toLowerCase() === email.toLowerCase()
         );
         setApplications(userApplications);
         setError('Showing locally saved applications (server unavailable)');
@@ -260,7 +268,7 @@ const ApplicantDashboard = () => {
     setSelectedApplication(applications[newIndex]);
   };
 
-  const handleDelete = (applicationId) => {
+  const handleDelete = async (applicationId) => {
     // Find target application to check status
     const target = applications.find(app => (app._id || app.id) === applicationId);
     if (target && (target.status || '').toLowerCase() === 'approved') {
@@ -269,6 +277,20 @@ const ApplicantDashboard = () => {
       return;
     }
     if (window.confirm('Are you sure you want to delete this application? This action cannot be undone.')) {
+      try {
+        const res = await fetch(`${API_BASE_URL}/applicant/${encodeURIComponent(applicationId)}`, {
+          method: 'DELETE'
+        });
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => ({}));
+          throw new Error(errJson.message || 'Failed to delete application');
+        }
+      } catch (e) {
+        setError(e.message || 'Failed to delete application');
+        setSuccess('');
+        return;
+      }
+
       const currentSelectedId =
         selectedIndex !== null && applications[selectedIndex]
           ? applications[selectedIndex]._id || applications[selectedIndex].id
@@ -280,9 +302,8 @@ const ApplicantDashboard = () => {
       setApplications(updatedApplications);
 
       // Update localStorage
-      const storedApplications = localStorage.getItem('jobApplications');
-      if (storedApplications) {
-        const allApplications = JSON.parse(storedApplications);
+      const allApplications = readStoredApplications();
+      if (allApplications.length) {
         const filteredApplications = allApplications.filter(
           (app) => (app._id || app.id) !== applicationId
         );

@@ -58,6 +58,7 @@ const addUsers = async (request, response) => {
             email,
             password: hashedPassword,
             type,
+            role: type === 'Admin' ? 'admin' : 'customer',
             phoneNumber
         });
 
@@ -113,7 +114,17 @@ const updateUser = async (request, response) => {
     if (username !== undefined) updatePayload.username = username;
     if (address !== undefined) updatePayload.address = address;
     if (email !== undefined) updatePayload.email = email;
-    if (type !== undefined) { updatePayload.type = type; updatePayload.role = type === 'Admin' ? 'admin' : 'customer'; }
+    if (type !== undefined) {
+        updatePayload.type = type;
+        if (type === 'Admin') {
+            updatePayload.role = 'admin';
+        } else if (request.body.role && ['customer', 'owner'].includes(request.body.role)) {
+            updatePayload.role = request.body.role;
+        } else {
+            const existingTarget = await User.findById(id).select('role').lean();
+            updatePayload.role = existingTarget?.role === 'owner' && type === 'Customer' ? 'owner' : 'customer';
+        }
+    }
     if (phoneNumber !== undefined) updatePayload.phoneNumber = phoneNumber;
     if (identityEvidence !== undefined) updatePayload.identityEvidence = identityEvidence;
     if (identityNotes !== undefined) updatePayload.identityNotes = identityNotes;
@@ -230,10 +241,30 @@ const updateCurrentUser = async (request, response) => {
 
     const updatePayload = {};
 
-    if (username !== undefined) updatePayload.username = username;
-    if (address !== undefined) updatePayload.address = address;
-    if (email !== undefined) updatePayload.email = email;
-    if (phoneNumber !== undefined) updatePayload.phoneNumber = phoneNumber;
+    if (username !== undefined) {
+        if (typeof username !== 'string' || !username.trim()) {
+            return response.status(400).json({ status: "error", message: "Invalid username" });
+        }
+        updatePayload.username = username.trim();
+    }
+    if (address !== undefined) {
+        if (typeof address !== 'string') {
+            return response.status(400).json({ status: "error", message: "Invalid address" });
+        }
+        updatePayload.address = address.trim();
+    }
+    if (email !== undefined) {
+        if (typeof email !== 'string' || !email.trim()) {
+            return response.status(400).json({ status: "error", message: "Invalid email" });
+        }
+        updatePayload.email = email.trim().toLowerCase();
+    }
+    if (phoneNumber !== undefined) {
+        if (typeof phoneNumber !== 'string') {
+            return response.status(400).json({ status: "error", message: "Invalid phone number" });
+        }
+        updatePayload.phoneNumber = phoneNumber.trim();
+    }
 
     if (!password && Object.keys(updatePayload).length === 0) {
         return response.status(400).json({ status: "error", message: "No updates provided" });

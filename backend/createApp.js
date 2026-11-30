@@ -19,7 +19,12 @@ module.exports = function createApp() {
     const Applicant = require('./models/ApplicantModel');
     if (path.basename(req.params.filename) !== req.params.filename) return res.sendStatus(400);
     const query = { 'resume.filename': req.params.filename };
-    if (!isAdmin(req.user)) query.gmail = req.user.email.toLowerCase();
+    if (!isAdmin(req.user)) {
+      query.$or = [
+        { userId: req.user._id },
+        { userId: { $exists: false }, gmail: req.user.email.toLowerCase() }
+      ];
+    }
     const application = await Applicant.findOne(query);
     if (!application) return res.sendStatus(404);
     const file = path.join(__dirname, 'uploads', 'resumes', application.resume.filename);

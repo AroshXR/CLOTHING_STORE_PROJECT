@@ -6,8 +6,8 @@ const MaterialInventory = require('../models/MaterialInventoryModel');
 const addItemsToInventory = async (order) => {
   try {
     // Parse items string (assuming format: "Item1 x10, Item2 x5, Item3 x20")
-    const itemsString = order.items;
-    const itemsArray = itemsString.split(',').map(item => item.trim());
+    const itemsString = String(order.items || '');
+    const itemsArray = itemsString.split(',').map(item => item.trim()).filter(Boolean);
     
     const inventoryItems = [];
     
@@ -244,40 +244,48 @@ exports.createOrder = async (req, res) => {
 // Update order
 exports.updateOrder = async (req, res) => {
   try {
-    // Get the current order to check status change
-    const currentOrder = await SupplierOrder.findById(req.params.id);
-    if (!currentOrder) {
-      return res.status(404).json({ message: 'Order not found' });
+    const transitioningToCompleted = req.body.status === 'completed';
+    if (transitioningToCompleted) {
+      // Atomically claim the transition to 'completed' to prevent TOCTOU double-restock races
+      const previousOrder = await SupplierOrder.findOne({ _id: req.params.id }).select('status').lean();
+      if (!previousOrder) {
+        return res.status(404).json({ message: 'Order not found' });
+      }
+      if (previousOrder.status !== 'completed') {
+        const claimed = await SupplierOrder.findOneAndUpdate(
+          { _id: req.params.id, status: { $ne: 'completed' } },
+          req.body,
+          { new: true, runValidators: true }
+        );
+        if (!claimed) {
+          return res.status(409).json({ message: 'Order was already completed concurrently' });
+        }
+        try {
+          const inventoryItems = await addItemsToInventory(claimed);
+          return res.status(200).json({
+            order: claimed,
+            message: `Order completed successfully. ${inventoryItems.length} items added to inventory.`,
+            inventoryItems
+          });
+        } catch (inventoryError) {
+          console.error('Error adding items to inventory, rolling back order status:', inventoryError);
+          await SupplierOrder.findByIdAndUpdate(claimed._id, { $set: { status: previousOrder.status } }).catch(() => {});
+          return res.status(500).json({
+            message: 'Failed to add items to inventory; order status was rolled back',
+            error: inventoryError.message
+          });
+        }
+      }
     }
-    
+
     const order = await SupplierOrder.findByIdAndUpdate(
       req.params.id,
       req.body,
       { new: true, runValidators: true }
     );
-    
-    // If status changed to 'completed', add items to inventory
-    if (currentOrder.status !== 'completed' && req.body.status === 'completed') {
-      try {
-        const inventoryItems = await addItemsToInventory(order);
-        console.log(`Order ${order._id} completed. Added ${inventoryItems.length} items to inventory.`);
-        
-        return res.status(200).json({
-          order,
-          message: `Order completed successfully. ${inventoryItems.length} items added to inventory.`,
-          inventoryItems
-        });
-      } catch (inventoryError) {
-        console.error('Error adding items to inventory:', inventoryError);
-        // Still return the updated order even if inventory update fails
-        return res.status(200).json({
-          order,
-          warning: 'Order updated but failed to add items to inventory',
-          error: inventoryError.message
-        });
-      }
+    if (!order) {
+      return res.status(404).json({ message: 'Order not found' });
     }
-    
     res.status(200).json(order);
   } catch (error) {
     res.status(400).json({ message: 'Error updating order', error: error.message });

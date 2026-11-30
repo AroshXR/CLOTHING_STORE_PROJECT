@@ -115,10 +115,12 @@ const AdminJobManagement = () => {
       console.error('Error fetching jobs:', err);
       setError('Failed to fetch jobs. Please try again.');
       // Fallback to localStorage if API fails
-      const storedJobs = localStorage.getItem('adminJobs');
-      if (storedJobs) {
-        setJobs(JSON.parse(storedJobs));
-      }
+      try {
+        const storedJobs = JSON.parse(localStorage.getItem('adminJobs') || '[]');
+        if (Array.isArray(storedJobs) && storedJobs.length) {
+          setJobs(storedJobs);
+        }
+      } catch (_) {}
     } finally {
       setLoading(false);
     }

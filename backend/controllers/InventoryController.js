@@ -85,10 +85,17 @@ exports.importCSV = async (req, res) => {
       try {
         const itemName = read(col.itemName);
         if (!itemName) continue;
-        const supplierName = read(col.supplierName);
-        const quantity = Number(read(col.quantity)) || 0;
-        const unitPrice = Number(read(col.unitPrice)) || 0;
-        const minimumStock = Number(read(col.minimumStock)) || 0;
+        const supplierName = read(col.supplierName) || 'Unknown';
+        const rawQty = read(col.quantity);
+        const rawPrice = read(col.unitPrice);
+        const rawMin = read(col.minimumStock);
+        const quantity = rawQty === '' ? 0 : Number(rawQty);
+        const unitPrice = rawPrice === '' ? 0 : Number(rawPrice);
+        const minimumStock = rawMin === '' ? 0 : Number(rawMin);
+        if (!Number.isFinite(quantity) || quantity < 0 || !Number.isFinite(unitPrice) || unitPrice < 0 || !Number.isFinite(minimumStock) || minimumStock < 0) {
+          errors += 1;
+          continue;
+        }
         const computedStatus = quantity === 0 ? 'out_of_stock' : quantity <= minimumStock ? 'low_stock' : 'available';
         const payload = {
           itemName,
@@ -101,7 +108,7 @@ exports.importCSV = async (req, res) => {
           category: read(col.category) || 'Materials',
           location: read(col.location) || 'Main Warehouse',
           minimumStock,
-          status: read(col.status) || computedStatus,
+          status: computedStatus,
           lastUpdated: new Date()
         };
         payloads.push(payload);
@@ -166,10 +173,11 @@ exports.getAllInventoryItems = async (req, res) => {
     if (status) query.status = status;
     if (supplierId) query.supplierId = supplierId;
     if (category) query.category = category;
-    if (search) {
+    if (typeof search === 'string' && search.trim()) {
+      const safeSearch = search.trim().slice(0, 200).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       query.$or = [
-        { itemName: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } }
+        { itemName: { $regex: safeSearch, $options: 'i' } },
+        { description: { $regex: safeSearch, $options: 'i' } }
       ];
     }
     
@@ -450,16 +458,17 @@ exports.searchInventoryItems = async (req, res) => {
   try {
     const { query } = req.query;
     
-    if (!query) {
+    if (typeof query !== 'string' || !query.trim()) {
       return res.status(400).json({ message: 'Search query is required' });
     }
+    const safeQuery = query.trim().slice(0, 200).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     
     const items = await MaterialInventory.find({
       $or: [
-        { itemName: { $regex: query, $options: 'i' } },
-        { description: { $regex: query, $options: 'i' } },
-        { category: { $regex: query, $options: 'i' } },
-        { supplierName: { $regex: query, $options: 'i' } }
+        { itemName: { $regex: safeQuery, $options: 'i' } },
+        { description: { $regex: safeQuery, $options: 'i' } },
+        { category: { $regex: safeQuery, $options: 'i' } },
+        { supplierName: { $regex: safeQuery, $options: 'i' } }
       ]
     }).populate('supplierId', 'name email').limit(20);
     

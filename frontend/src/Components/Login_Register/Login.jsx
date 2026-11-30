@@ -36,7 +36,9 @@ function LoginPage() {
     }
   };
 
-  const resolveRedirect = (userType) => {
+  const resolveRedirect = (userData) => {
+    const userType = typeof userData === 'string' ? userData : userData?.type;
+    const userRole = typeof userData === 'object' ? userData?.role : undefined;
     const requestedPath = location.state?.from?.pathname;
     const defaultRoute = getDefaultRoute(userType);
 
@@ -44,10 +46,15 @@ function LoginPage() {
       return defaultRoute;
     }
 
-    if (userType === 'Admin') {
-      return requestedPath.startsWith('/admin') || requestedPath === '/supplierManagement'
+    if (userType === 'Admin' || userRole === 'admin') {
+      const allowedAdminPrefixes = ['/admin', '/supplierManagement', '/inventoryManagement', '/clothing-inventory', '/paymentDetails', '/orderSummary', '/owner'];
+      return allowedAdminPrefixes.some((prefix) => requestedPath === prefix || requestedPath.startsWith(prefix + '/'))
         ? requestedPath
         : defaultRoute;
+    }
+
+    if (userRole === 'owner' && (requestedPath === '/owner' || requestedPath.startsWith('/owner/'))) {
+      return requestedPath;
     }
 
     if (userType === 'Tailor') {
@@ -57,8 +64,8 @@ function LoginPage() {
     }
 
     if (userType === 'Customer' || userType === 'Applicant') {
-      const disallowedPrefixes = ['/admin', '/supplierManagement'];
-      const isAllowed = !disallowedPrefixes.some((prefix) => requestedPath.startsWith(prefix));
+      const disallowedPrefixes = ['/admin', '/supplierManagement', '/inventoryManagement', '/clothing-inventory', '/paymentDetails', '/orderSummary'];
+      const isAllowed = !disallowedPrefixes.some((prefix) => requestedPath === prefix || requestedPath.startsWith(prefix + '/'));
       return isAllowed ? requestedPath : defaultRoute;
     }
 
@@ -108,14 +115,6 @@ function LoginPage() {
       return;
     }
 
-    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
-    if (!passwordRegex.test(user.password)) {
-      setError(
-        'Password must have at least 8 characters, including 1 uppercase letter, 1 lowercase letter, and 1 number.'
-      );
-      return;
-    }
-
     setIsSubmitting(true);
     setError('');
 
@@ -124,13 +123,10 @@ function LoginPage() {
 
       if (response.status === 'ok') {
         const { token, user: userData } = response.data;
-        console.log('Login successful, user data:', userData);
-        console.log('Token received:', token ? 'exists' : 'none');
-
         login(token, userData);
 
         setError('');
-        const redirectPath = resolveRedirect(userData.type);
+        const redirectPath = resolveRedirect(userData);
         history(redirectPath, { replace: true });
       } else {
         setError(response.message || 'Login failed');

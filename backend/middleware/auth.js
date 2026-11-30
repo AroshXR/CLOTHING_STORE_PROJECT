@@ -30,8 +30,12 @@ const applicantAccess = async (req, res, next) => {
   if (isAdmin(req.user)) return next();
   const Applicant = require('../models/ApplicantModel');
   if (!/^[a-f\d]{24}$/i.test(req.params.id || '')) return res.status(400).json({ message: 'Invalid application ID' });
-  const application = await Applicant.findById(req.params.id).select('gmail');
-  if (!application || application.gmail.toLowerCase() !== req.user.email.toLowerCase()) return res.status(404).json({ message: 'Application not found' });
+  const application = await Applicant.findById(req.params.id).select('userId gmail');
+  if (!application) return res.status(404).json({ message: 'Application not found' });
+  const owned = application.userId
+    ? String(application.userId) === String(req.user._id)
+    : application.gmail.toLowerCase() === req.user.email.toLowerCase();
+  if (!owned) return res.status(404).json({ message: 'Application not found' });
   next();
 };
 const optionalAuth = (req, res, next) => req.headers.authorization ? protect(req, res, next) : next();
