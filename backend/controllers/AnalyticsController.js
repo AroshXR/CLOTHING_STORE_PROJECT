@@ -6,7 +6,7 @@ const Applicant = require('../models/ApplicantModel');
 const getOverviewAnalytics = async (req, res) => {
   try {
     const [result] = await Order.aggregate([
-      { $match: { status: { $ne: 'cancelled' } } },
+      { $match: { status: { $nin: ['cancelled', 'failed'] } } },
       { $group: { _id: null, totalRevenue: { $sum: '$Price' }, totalOrders: { $sum: 1 } } }
     ]);
     const totalRevenue = result?.totalRevenue || 0;

@@ -39,5 +39,20 @@ const applicantAccess = async (req, res, next) => {
   if (!owned) return res.status(404).json({ message: 'Application not found' });
   next();
 };
-const optionalAuth = (req, res, next) => req.headers.authorization ? protect(req, res, next) : next();
+const optionalAuth = async (req, _res, next) => {
+  const match = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || '');
+  if (!match || !process.env.JWT_SECRET) return next();
+  try {
+    const decoded = jwt.verify(match[1], process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    if (typeof decoded.id !== 'string' || !/^[a-f\d]{24}$/i.test(decoded.id)) return next();
+    const user = await User.findById(decoded.id).select('-password').lean();
+    if (user && User.schema.path('type').enumValues.includes(user.type)) {
+      req.user = user;
+    }
+    return next();
+  } catch (error) {
+    if (error.name === 'JsonWebTokenError' || error.name === 'TokenExpiredError') return next();
+    return next(error);
+  }
+};
 module.exports = { protect, optionalAuth, adminOnly, ownerOnly, selfOrAdmin, applicantAccess, isAdmin };

@@ -50,18 +50,17 @@ const getCustomizerPrices = async (req, res) => {
 // Update customizer prices (Admin only)
 const updateCustomizerPrices = async (req, res) => {
     try {
-        const updateData = req.body;
-        
-        // Add updatedBy field
+        const updateData = {};
+        for (const field of ['basePrices', 'sizePrices', 'presetDesigns', 'customUploadPrice', 'customTextPrice']) {
+            if (req.body[field] !== undefined) updateData[field] = req.body[field];
+        }
         updateData.updatedBy = req.user._id;
         
         let prices = await CustomizerPrices.findOne().sort({ lastUpdated: -1 });
         
         if (!prices) {
-            // Create new prices document
             prices = new CustomizerPrices(updateData);
         } else {
-            // Update existing prices
             Object.assign(prices, updateData);
         }
         
@@ -73,9 +72,10 @@ const updateCustomizerPrices = async (req, res) => {
             data: savedPrices
         });
     } catch (error) {
-        res.status(500).json({
+        const status = error.name === 'ValidationError' ? 400 : 500;
+        res.status(status).json({
             status: "error",
-            message: "Error updating customizer prices",
+            message: status === 400 ? "Invalid customizer prices" : "Error updating customizer prices",
             error: error.message
         });
     }
@@ -148,8 +148,10 @@ const updatePresetDesign = async (req, res) => {
             });
         }
         
-        // Update the design
-        Object.assign(prices.presetDesigns[designIndex], updateData);
+        // Update only whitelisted fields on the preset design
+        for (const field of ['name', 'price', 'preview', 'isActive']) {
+            if (updateData[field] !== undefined) prices.presetDesigns[designIndex][field] = updateData[field];
+        }
         prices.updatedBy = req.user._id;
         
         const savedPrices = await prices.save();
@@ -160,9 +162,10 @@ const updatePresetDesign = async (req, res) => {
             data: savedPrices
         });
     } catch (error) {
-        res.status(500).json({
+        const status = error.name === 'ValidationError' ? 400 : 500;
+        res.status(status).json({
             status: "error",
-            message: "Error updating preset design",
+            message: status === 400 ? "Invalid preset design data" : "Error updating preset design",
             error: error.message
         });
     }

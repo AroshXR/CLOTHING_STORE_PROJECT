@@ -78,8 +78,8 @@ exports.salesTimeSeries = async (req, res) => {
       return res.status(400).json({ message: 'ids array is required' });
     }
 
-    // Build match stage
-    const match = { ItemID: { $in: ids } };
+    // Build match stage (exclude cancelled and failed orders)
+    const match = { ItemID: { $in: ids }, status: { $nin: ['cancelled', 'failed'] } };
     if (startDate || endDate) {
       match.CreatedAt = {};
       if (startDate) match.CreatedAt.$gte = new Date(startDate);
@@ -210,7 +210,12 @@ exports.create = async (req, res) => {
 
 exports.update = async (req, res) => {
   try {
-    const updated = await ClothingItem.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const allowed = ['name', 'description', 'price', 'category', 'brand', 'material', 'colors', 'sizes', 'variants', 'stock', 'imageUrl', 'gallery', 'tags', 'status'];
+    const updatePayload = {};
+    for (const field of allowed) {
+      if (req.body[field] !== undefined) updatePayload[field] = req.body[field];
+    }
+    const updated = await ClothingItem.findByIdAndUpdate(req.params.id, { $set: updatePayload }, { new: true, runValidators: true });
     if (!updated) {
       return res.status(404).json({ message: 'Item not found' });
     }

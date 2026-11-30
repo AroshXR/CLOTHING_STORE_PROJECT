@@ -9,7 +9,11 @@ const Booking = require("../models/Booking");
 const addOutfit = async (req, res) => {
     try {
         const { _id } = req.user;
-        let outfit = JSON.parse(req.body.outfitData);
+        const submitted = JSON.parse(req.body.outfitData);
+        const outfitData = {};
+        for (const field of ['brand', 'model', 'condition', 'category', 'material', 'color', 'size', 'pricePerDay', 'location', 'description']) {
+            if (submitted[field] !== undefined) outfitData[field] = submitted[field];
+        }
         const files = req.files; // This is an object with field names as keys
 
         if (!files || (!files.mainImage && !files.additionalImages)) {
@@ -58,7 +62,7 @@ const addOutfit = async (req, res) => {
         }));
 
         await Outfit.create({ 
-            ...outfit, 
+            ...outfitData, 
             owner: _id, 
             image: mainOptimizedImageUrl,
             images: additionalImages
@@ -351,7 +355,7 @@ const updateOutfit = async (req, res) => {
                 image: imageUrl,
                 images: additionalImages
             },
-            { new: true }
+            { new: true, runValidators: true }
         );
 
         res.json({ success: true, message: "Outfit updated successfully", outfit: updatedOutfit });

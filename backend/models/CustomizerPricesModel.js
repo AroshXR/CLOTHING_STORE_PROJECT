@@ -7,24 +7,25 @@ const customizerPricesSchema = new Schema({
         tshirt: {
             type: Number,
             required: true,
+            min: 0,
             default: 25
         }
     },
     
     // Size extra prices
     sizePrices: {
-        S: { type: Number, default: 0 },
-        M: { type: Number, default: 0 },
-        L: { type: Number, default: 3 },
-        XL: { type: Number, default: 5 },
-        XXL: { type: Number, default: 8 }
+        S: { type: Number, min: 0, default: 0 },
+        M: { type: Number, min: 0, default: 0 },
+        L: { type: Number, min: 0, default: 3 },
+        XL: { type: Number, min: 0, default: 5 },
+        XXL: { type: Number, min: 0, default: 8 }
     },
     
     // Preset design prices
     presetDesigns: [{
         id: { type: Number, required: true },
         name: { type: String, required: true },
-        price: { type: Number, required: true },
+        price: { type: Number, required: true, min: 0 },
         preview: { type: String, required: true },
         isActive: { type: Boolean, default: true }
     }],
@@ -33,6 +34,7 @@ const customizerPricesSchema = new Schema({
     customUploadPrice: {
         type: Number,
         required: true,
+        min: 0,
         default: 25
     },
     

@@ -226,17 +226,17 @@ exports.createInventoryItem = async (req, res) => {
 // Update inventory item
 exports.updateInventoryItem = async (req, res) => {
   try {
-    const item = await MaterialInventory.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true, runValidators: true }
-    ).populate('supplierId', 'name email');
-    
+    const item = await MaterialInventory.findById(req.params.id);
     if (!item) {
       return res.status(404).json({ message: 'Inventory item not found' });
     }
-    
-    res.status(200).json(item);
+    const allowed = ['itemName', 'description', 'quantity', 'unit', 'unitPrice', 'supplierId', 'supplierName', 'category', 'location', 'minimumStock', 'notes'];
+    for (const field of allowed) {
+      if (req.body[field] !== undefined) item[field] = req.body[field];
+    }
+    const saved = await item.save();
+    await saved.populate('supplierId', 'name email');
+    res.status(200).json(saved);
   } catch (error) {
     res.status(400).json({ message: 'Error updating inventory item', error: error.message });
   }
@@ -261,9 +261,10 @@ exports.deleteInventoryItem = async (req, res) => {
 exports.updateItemQuantity = async (req, res) => {
   try {
     const { quantity, reason } = req.body;
+    const numericQty = Number(quantity);
     
-    if (quantity < 0) {
-      return res.status(400).json({ message: 'Quantity cannot be negative' });
+    if (quantity === undefined || quantity === null || quantity === '' || !Number.isFinite(numericQty) || numericQty < 0) {
+      return res.status(400).json({ message: 'Quantity must be a non-negative number' });
     }
     
     const item = await MaterialInventory.findById(req.params.id);
@@ -275,8 +276,8 @@ exports.updateItemQuantity = async (req, res) => {
     const oldQuantity = item.quantity;
     const oldStatus = item.status;
     
-    item.quantity = quantity;
-    item.description = `${item.description || ''} | Quantity adjusted from ${oldQuantity} to ${quantity}. Reason: ${reason || 'Manual adjustment'}`;
+    item.quantity = numericQty;
+    item.description = `${item.description || ''} | Quantity adjusted from ${oldQuantity} to ${numericQty}. Reason: ${reason || 'Manual adjustment'}`;
     
     const updatedItem = await item.save();
     
@@ -292,7 +293,7 @@ exports.updateItemQuantity = async (req, res) => {
     
     res.status(200).json({
       item: updatedItem,
-      message: `Quantity updated from ${oldQuantity} to ${quantity}`,
+      message: `Quantity updated from ${oldQuantity} to ${numericQty}`,
       alertSent: updatedItem.status !== oldStatus && (updatedItem.status === 'low_stock' || updatedItem.status === 'out_of_stock')
     });
   } catch (error) {
@@ -304,30 +305,33 @@ exports.updateItemQuantity = async (req, res) => {
 exports.useItem = async (req, res) => {
   try {
     const { quantityUsed, reason, usedBy } = req.body;
+    const numericUsed = Number(quantityUsed);
     
-    if (!quantityUsed || quantityUsed <= 0) {
+    if (!Number.isFinite(numericUsed) || numericUsed <= 0) {
       return res.status(400).json({ message: 'Quantity used must be a positive number' });
     }
     
-    const item = await MaterialInventory.findById(req.params.id);
-    
-    if (!item) {
+    const existing = await MaterialInventory.findById(req.params.id).select('quantity status unit').lean();
+    if (!existing) {
       return res.status(404).json({ message: 'Inventory item not found' });
     }
-    
-    if (item.quantity < quantityUsed) {
+    const oldStatus = existing.status;
+
+    const item = await MaterialInventory.findOneAndUpdate(
+      { _id: req.params.id, quantity: { $gte: numericUsed } },
+      { $inc: { quantity: -numericUsed } },
+      { new: true }
+    );
+    if (!item) {
       return res.status(400).json({ 
-        message: `Insufficient stock. Available: ${item.quantity} ${item.unit}, Requested: ${quantityUsed} ${item.unit}` 
+        message: `Insufficient stock. Available: ${existing.quantity} ${existing.unit}, Requested: ${numericUsed} ${existing.unit}` 
       });
     }
     
-    const oldQuantity = item.quantity;
-    const oldStatus = item.status;
+    const oldQuantity = item.quantity + numericUsed;
     
-    item.quantity -= quantityUsed;
-    
-    // Add usage log to description
-    const usageLog = `Used ${quantityUsed} ${item.unit} on ${new Date().toLocaleDateString()}. Reason: ${reason || 'Production use'}${usedBy ? ` | Used by: ${usedBy}` : ''}`;
+    // Add usage log to description and run pre('save') to update totalValue/status
+    const usageLog = `Used ${numericUsed} ${item.unit} on ${new Date().toLocaleDateString()}. Reason: ${reason || 'Production use'}${usedBy ? ` | Used by: ${usedBy}` : ''}`;
     item.description = item.description ? `${item.description} | ${usageLog}` : usageLog;
     
     const updatedItem = await item.save();

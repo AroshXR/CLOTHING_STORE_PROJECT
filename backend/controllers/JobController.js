@@ -158,7 +158,11 @@ const createJob = async (req, res, next) => {
 const updateJob = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const updateData = req.body;
+    const allowed = ['title', 'department', 'location', 'type', 'experience', 'description', 'requirements', 'responsibilities', 'benefits', 'salary', 'deadline', 'status'];
+    const updateData = {};
+    for (const field of allowed) {
+      if (req.body[field] !== undefined) updateData[field] = req.body[field];
+    }
     
     if (!id.match(/^[0-9a-fA-F]{24}$/)) {
       return res.status(400).json({ message: "Invalid job ID format" });
@@ -166,7 +170,7 @@ const updateJob = async (req, res, next) => {
     
     const updatedJob = await Job.findByIdAndUpdate(
       id,
-      updateData,
+      { $set: updateData },
       { new: true, runValidators: true }
     );
     

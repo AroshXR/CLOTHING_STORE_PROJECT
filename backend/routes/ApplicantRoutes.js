@@ -3,6 +3,7 @@ const fs = require('fs');
 const multer = require('multer');
 const path = require('path');
 const { protect, adminOnly, applicantAccess } = require('../middleware/auth');
+const HttpError = require('../utils/HttpError');
 const ctrl = require('../controllers/ApplicantController');
 const resumesDir = path.join(__dirname, '..', 'uploads', 'resumes');
 const upload = multer({
@@ -13,7 +14,7 @@ const upload = multer({
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (_req, file, done) => {
     const allowed = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(file.mimetype);
-    done(allowed ? null : new Error('Only PDF and Word documents are accepted'), allowed);
+    done(allowed ? null : new HttpError(400, 'Only PDF and Word documents are accepted'), allowed);
   }
 });
 router.use(protect);

@@ -88,6 +88,7 @@ function createCheckoutService({ models = defaults, transaction = runTransaction
     const outfitIds = [...new Set(bookings.map(b => b.outfit).filter(Boolean).map(String))];
     const outfits = await findByIds(models.Outfit, outfitIds, session);
     const designMap = mapById(designs), productMap = mapById(products), bookingMap = mapById(bookings), outfitMap = mapById(outfits);
+    const productDemand = new Map(), variantDemand = new Map();
     for (const item of items) {
       if (item.kind === 'custom') {
         const design = designMap.get(String(item.id));
@@ -107,7 +108,12 @@ function createCheckoutService({ models = defaults, transaction = runTransaction
         }
         const variant = product.variants?.length ? product.variants.find(v => (!v.size || v.size === item.size) && (!v.color || v.color === item.color)) : null;
         if (product.variants?.length && !variant) throw new HttpError(400, 'This clothing variation is not available');
-        if (product.stock < item.quantity || (variant && variant.stock < item.quantity)) throw new HttpError(409, 'Not enough stock for ' + product.name);
+        const pid = String(product._id), vid = variant ? String(variant._id) : null;
+        const nextProductQty = (productDemand.get(pid) || 0) + item.quantity;
+        const nextVariantQty = vid ? (variantDemand.get(vid) || 0) + item.quantity : 0;
+        if (product.stock < nextProductQty || (variant && variant.stock < nextVariantQty)) throw new HttpError(409, 'Not enough stock for ' + product.name);
+        productDemand.set(pid, nextProductQty);
+        if (vid) variantDemand.set(vid, nextVariantQty);
         const unitPrice = pricing.priceValue(Number(product.price) + Number(variant?.priceDelta || 0));
         snapshots.push({ kind: 'product', sourceId: product._id, name: product.name, quantity: item.quantity,
           size: item.size, color: item.color, variantId: variant?._id, imageUrl: product.imageUrl,

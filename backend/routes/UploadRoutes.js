@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const Upload = require('../models/Upload');
 const { protect } = require('../middleware/auth');
+const HttpError = require('../utils/HttpError');
 const directory = path.join(__dirname, '..', 'uploads');
 const imageTypes = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp' };
 const upload = multer({
@@ -12,7 +13,7 @@ const upload = multer({
     filename: (_req, file, done) => done(null, 'image-' + require('crypto').randomUUID() + imageTypes[file.mimetype])
   }),
   limits: { fileSize: 5 * 1024 * 1024 },
-  fileFilter: (_req, file, done) => done(imageTypes[file.mimetype] ? null : new Error('Only PNG, JPEG, GIF and WebP images are accepted'), Boolean(imageTypes[file.mimetype]))
+  fileFilter: (_req, file, done) => done(imageTypes[file.mimetype] ? null : new HttpError(400, 'Only PNG, JPEG, GIF and WebP images are accepted'), Boolean(imageTypes[file.mimetype]))
 });
 router.post('/image', protect, upload.single('image'), async (req, res) => {
   if (!req.file) return res.status(400).json({ status: 'error', message: 'Select an image' });

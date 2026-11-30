@@ -13,7 +13,7 @@ const outfitSchema = new mongoose.Schema({
     material: { type: String, required: true },
     color: { type: String, required: true },
     size: { type: String, required: true },
-    pricePerDay: { type: Number, required: true },
+    pricePerDay: { type: Number, required: true, min: 0 },
     location: { type: String, required: true },
     description: { type: String, required: true },
     isAvailable: { type: Boolean, default: true },

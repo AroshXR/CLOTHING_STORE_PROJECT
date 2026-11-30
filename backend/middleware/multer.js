@@ -1,6 +1,7 @@
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const HttpError = require('../utils/HttpError');
 const images = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 const documents = [...images, 'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
 module.exports = multer({
@@ -14,6 +15,6 @@ module.exports = multer({
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (_req, file, done) => {
     const allowed = (file.fieldname === 'document' ? documents : images).includes(file.mimetype);
-    done(allowed ? null : new Error('Unsupported upload type'), allowed);
+    done(allowed ? null : new HttpError(400, 'Unsupported upload type'), allowed);
   }
 });
