@@ -61,11 +61,12 @@ const testEmailConnection = async () => {
 
 // Send generic email (used by recruitment/applicant notifications)
 const sendEmail = async ({ to, subject, html, text }) => {
-  const missing = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS'].filter((key) => !process.env[key]);
-  if (missing.length) {
+  const hasSmtp = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+  const hasEmail = Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS);
+  if (!hasSmtp && !hasEmail) {
     return { success: false, error: 'Email transporter not configured' };
   }
-  const from = process.env.SMTP_FROM || process.env.SMTP_USER;
+  const from = process.env.SMTP_FROM || process.env.EMAIL_USER || process.env.SMTP_USER;
   if (!from) {
     return { success: false, error: 'No from address configured' };
   }

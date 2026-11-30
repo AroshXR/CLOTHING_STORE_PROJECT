@@ -41,8 +41,9 @@ router.post('/:bookingId/record-payment', ownerOnly, async (req, res) => {
   res.json({ success: true, message: 'Cash payment recorded', booking });
 });
 router.get('/:bookingId/document', async (req, res) => {
-  const booking = await Booking.findById(req.params.bookingId);
+  const booking = await Booking.findById(req.params.bookingId).select('+document');
   if (!booking || (!isAdmin(req.user) && ![booking.user, booking.owner].some(id => String(id) === String(req.user._id)))) throw new HttpError(404, 'Booking not found');
+  if (!booking.document) throw new HttpError(404, 'Document not found');
   const file = path.resolve(booking.document);
   const roots = [path.resolve(__dirname, '..', 'private-uploads'), path.resolve(os.tmpdir())];
   if (!roots.some(root => file.toLowerCase().startsWith(root.toLowerCase() + path.sep))) throw new HttpError(404, 'Document not found');

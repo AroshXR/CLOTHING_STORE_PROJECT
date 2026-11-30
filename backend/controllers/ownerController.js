@@ -235,8 +235,8 @@ const getDashboardData = async (req, res) => {
 
 
     } catch (error) {
-        console.log(error.message);
-        res.json({ success: false, message: error.message });
+        console.error('Error loading owner dashboard:', error);
+        res.status(500).json({ success: false, message: 'Failed to load dashboard data' });
     }
 };
 
@@ -246,6 +246,9 @@ const updateUserImage = async (req, res) => {
     try {
         const { _id } = req.user;
         const imageFile = req.file;
+        if (!imageFile) {
+            return res.status(400).json({ success: false, message: 'Image file is required' });
+        }
 
         // Upload Imagekit
         const fileBuffer = await fs.promises.readFile(imageFile.path);
@@ -271,8 +274,8 @@ const updateUserImage = async (req, res) => {
         res.json({ success: true, message: "Image Updated" });
 
     } catch (error) {
-        console.log(error.message);
-        res.json({ success: false, message: error.message });
+        console.error('Error updating user image:', error);
+        res.status(500).json({ success: false, message: 'Failed to update user image' });
     } finally {
         if (req.file?.path) fs.promises.unlink(req.file.path).catch(() => {});
     }

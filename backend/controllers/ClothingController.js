@@ -242,10 +242,23 @@ exports.remove = async (req, res) => {
 exports.addReview = async (req, res) => {
   try {
     const { rating, comment } = req.body;
-    if (!rating) return res.status(400).json({ message: 'Rating is required' });
+    const numericRating = Number(rating);
+    if (rating === undefined || rating === null || rating === '' || !Number.isFinite(numericRating) || numericRating < 1 || numericRating > 5) {
+      return res.status(400).json({ message: 'Rating must be a number between 1 and 5' });
+    }
     const item = await ClothingItem.findById(req.params.id);
-    if (!item) return res.status(404).json({ message: 'Item not found' });
-    item.reviews.push({ rating, comment: comment || '', username: req.user?.username || 'Anonymous', userId: req.user?._id || null });
+    if (!item || item.status !== 'active') return res.status(404).json({ message: 'Item not found' });
+    const reviewerId = req.user?._id;
+    if (!reviewerId) return res.status(401).json({ message: 'Authentication required' });
+    if (item.reviews.some((r) => r.userId && String(r.userId) === String(reviewerId))) {
+      return res.status(409).json({ message: 'You have already reviewed this item' });
+    }
+    item.reviews.push({
+      rating: numericRating,
+      comment: typeof comment === 'string' ? comment.trim() : '',
+      username: req.user.username || 'Customer',
+      userId: reviewerId
+    });
     item.numReviews = item.reviews.length;
     item.rating = item.reviews.reduce((sum, r) => sum + (r.rating || 0), 0) / (item.numReviews || 1);
     await item.save();

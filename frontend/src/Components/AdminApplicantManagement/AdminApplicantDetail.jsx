@@ -141,7 +141,11 @@ export default function AdminApplicantDetail() {
       setNotificationsLoading(true);
       // Find the user by email to get their notifications
       const userRes = await axios.get(`${API_BASE_URL}/users`);
-      const users = userRes.data?.data || [];
+      const users = Array.isArray(userRes.data?.users)
+        ? userRes.data.users
+        : Array.isArray(userRes.data?.data)
+          ? userRes.data.data
+          : [];
       const user = users.find(u => u.email === applicant.gmail && u.type === 'Applicant');
       
       if (user) {

@@ -40,7 +40,9 @@ exports.create = async (user, body, document) => {
       reservationDate: period.reservationDate, returnDate: period.returnDate,
       price: money(outfit.pricePerDay * period.days), ...details, document: document.path
     }], { session });
-    return booking;
+    const result = booking.toObject();
+    delete result.document;
+    return result;
   });
 };
 exports.update = async (user, id, body, document) => {
@@ -48,7 +50,7 @@ exports.update = async (user, id, body, document) => {
   const period = dates(body.reservationDate, body.returnDate), details = contact(body);
   let previousDocument = null;
   const updated = await runTransaction(async session => {
-    const booking = await Booking.findOne({ _id: id, user: user._id, status: 'pending', paymentStatus: { $nin: ['pending', 'paid'] } }).session(session);
+    const booking = await Booking.findOne({ _id: id, user: user._id, status: 'pending', paymentStatus: { $nin: ['pending', 'paid'] } }).select('+document').session(session);
     if (!booking) throw new HttpError(409, 'Only your pending unpaid booking can be edited');
     const outfit = await reserveOutfit(booking.outfit, period, session, booking._id);
     booking.reservationDate = period.reservationDate; booking.returnDate = period.returnDate;
@@ -58,7 +60,9 @@ exports.update = async (user, id, body, document) => {
       booking.document = document.path;
     }
     await booking.save({ session });
-    return booking;
+    const result = booking.toObject();
+    delete result.document;
+    return result;
   });
   if (previousDocument && previousDocument !== document?.path) {
     require('fs').promises.unlink(previousDocument).catch(() => {});
@@ -80,7 +84,7 @@ exports.changeStatus = async (user, id, status) => {
 };
 exports.remove = async (user, id) => {
   if (!mongoose.isValidObjectId(id)) throw new HttpError(400, 'Invalid booking ID');
-  const booking = await Booking.findOneAndDelete({ _id: id, user: user._id, status: 'pending', paymentStatus: { $nin: ['pending', 'paid'] } });
+  const booking = await Booking.findOneAndDelete({ _id: id, user: user._id, status: 'pending', paymentStatus: { $nin: ['pending', 'paid'] } }).select('+document');
   if (!booking) throw new HttpError(409, 'Only your pending unpaid bookings can be deleted');
   if (typeof booking.document === 'string' && booking.document) {
     require('fs').promises.unlink(booking.document).catch(() => {});

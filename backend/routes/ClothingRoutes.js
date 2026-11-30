@@ -10,7 +10,7 @@ router.post('/', protect, adminOnly, controller.create);
 router.get('/:id', optionalAuth, controller.getById);
 router.put('/:id', protect, adminOnly, controller.update);
 router.delete('/:id', protect, adminOnly, controller.remove);
-router.post('/:id/reviews', optionalAuth, controller.addReview);
+router.post('/:id/reviews', protect, controller.addReview);
 
 module.exports = router;
 

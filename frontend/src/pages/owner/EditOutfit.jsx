@@ -87,7 +87,7 @@ const EditOutfit = () => {
           description: outfitData.description,
         })
         setCurrentMainImage(outfitData.image)
-        setCurrentAdditionalImages(outfitData.additionalImages || [])
+        setCurrentAdditionalImages(outfitData.images || outfitData.additionalImages || [])
       } else {
         alert(data?.message || 'Failed to fetch outfit details')
         navigate('/owner/manage-outfits')

@@ -6,6 +6,8 @@ const Job = require('../models/JobModel');
 const Applicant = require('../models/ApplicantModel');
 const User = require('../models/User');
 const MaterialInventory = require('../models/MaterialInventoryModel');
+const ClothingItem = require('../models/ClothingItemModel');
+const Booking = require('../models/Booking');
 const { defaultPrices } = require('../config/commerce');
 
 const { getCustomizerPrices } = require('../controllers/CustomizerPricesController');
@@ -13,6 +15,9 @@ const { getAllJobs } = require('../controllers/JobController');
 const { getAllApplicants } = require('../controllers/ApplicantController');
 const { addUsers, updateCurrentUser, createNotification } = require('../controllers/UserController');
 const { importCSV } = require('../controllers/InventoryController');
+const { addReview } = require('../controllers/ClothingController');
+const { sendPayOnReturnConfirmation } = require('../controllers/bookingController');
+const { updateUserImage } = require('../controllers/ownerController');
 
 function createRes() {
   return {
@@ -210,5 +215,70 @@ describe('InventoryController.importCSV blank supplierName matching (L7)', () =>
     // New insert defaulted blank supplierName to 'Unknown'
     assert.equal(capturedOps[1].insertOne.document.itemName, 'Silk Thread');
     assert.equal(capturedOps[1].insertOne.document.supplierName, 'Unknown');
+  });
+});
+
+describe('ClothingController.addReview validation & duplicate guard (M6)', () => {
+  const originalFindById = ClothingItem.findById;
+  const userId = '507f1f77bcf86cd799439011';
+
+  afterEach(() => {
+    ClothingItem.findById = originalFindById;
+  });
+
+  test('rejects out-of-range ratings with 400', async () => {
+    const resLow = createRes();
+    await addReview({ params: { id: 'item-1' }, user: { _id: userId }, body: { rating: 0 } }, resLow);
+    assert.equal(resLow.statusCode, 400);
+
+    const resHigh = createRes();
+    await addReview({ params: { id: 'item-1' }, user: { _id: userId }, body: { rating: 6 } }, resHigh);
+    assert.equal(resHigh.statusCode, 400);
+  });
+
+  test('rejects reviews on archived items with 404 and duplicate user reviews with 409', async () => {
+    ClothingItem.findById = async () => ({ status: 'archived', reviews: [] });
+    const resArchived = createRes();
+    await addReview({ params: { id: 'item-1' }, user: { _id: userId }, body: { rating: 5 } }, resArchived);
+    assert.equal(resArchived.statusCode, 404);
+
+    ClothingItem.findById = async () => ({
+      status: 'active',
+      reviews: [{ userId, rating: 4 }],
+    });
+    const resDup = createRes();
+    await addReview({ params: { id: 'item-1' }, user: { _id: userId }, body: { rating: 5 } }, resDup);
+    assert.equal(resDup.statusCode, 409);
+  });
+});
+
+describe('Booking & owner guards (M9)', () => {
+  const originalBookingFindById = Booking.findById;
+
+  afterEach(() => {
+    Booking.findById = originalBookingFindById;
+  });
+
+  test('Booking.document has select: false to prevent server path leakage', () => {
+    assert.equal(Booking.schema.path('document').options.select, false);
+  });
+
+  test('ownerController.updateUserImage returns 400 when req.file is missing', async () => {
+    const res = createRes();
+    await updateUserImage({ user: { _id: '507f1f77bcf86cd799439011' } }, res);
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.body.success, false);
+  });
+
+  test('bookingController.sendPayOnReturnConfirmation returns 404 when missing and 403 when user is null/mismatched', async () => {
+    Booking.findById = () => ({ populate: () => ({ populate: async () => null }) });
+    const res404 = createRes();
+    await sendPayOnReturnConfirmation({ user: { _id: 'u1' }, body: { bookingId: 'b1' } }, res404);
+    assert.equal(res404.statusCode, 404);
+
+    Booking.findById = () => ({ populate: () => ({ populate: async () => ({ user: null, status: 'confirmed' }) }) });
+    const res403 = createRes();
+    await sendPayOnReturnConfirmation({ user: { _id: 'u1' }, body: { bookingId: 'b1' } }, res403);
+    assert.equal(res403.statusCode, 403);
   });
 });

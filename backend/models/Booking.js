@@ -16,7 +16,7 @@ const bookingSchema = new mongoose.Schema({
     collectionAmount: { type: Number, min: 0 },
     phone: {type: String, required: true},
     email: {type: String, required: true},
-    document: {type: String, required: true} // Path to uploaded document  (from multer)
+    document: { type: String, required: true, select: false } // Path to uploaded document (from multer)
 
 
 }, { timestamps: true });

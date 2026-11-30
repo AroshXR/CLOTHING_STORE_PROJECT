@@ -95,12 +95,8 @@ const getAllApplicants = async (req, res, next) => {
     });
   } catch (err) {
     console.error("Error in getAllApplicants:", err);
-    // Return empty list to avoid breaking the admin UI while diagnosing backend issues
-    return res.status(200).json({ 
-      message: "Applicants retrieved successfully",
-      data: [],
-      pagination: { page: 1, limit: 0, total: 0, pages: 0 },
-      error: err?.message
+    return res.status(500).json({ 
+      message: "Internal server error while fetching applicants"
     });
   }
 };

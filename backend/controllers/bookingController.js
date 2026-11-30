@@ -238,37 +238,37 @@ const sendPayOnReturnConfirmation = async (req, res) => {
             .populate('user', 'username email');
 
         if (!booking) {
-            return res.json({ success: false, message: "Booking not found" });
+            return res.status(404).json({ success: false, message: "Booking not found" });
         }
 
         // Verify the booking belongs to the user
-        if (booking.user._id.toString() !== userId.toString()) {
-            return res.json({ success: false, message: "Unauthorized access" });
+        if (!booking.user?._id || booking.user._id.toString() !== userId.toString()) {
+            return res.status(403).json({ success: false, message: "Unauthorized access" });
         }
 
         // Check if booking is confirmed
         if (booking.status !== 'confirmed') {
-            return res.json({ success: false, message: "Only confirmed bookings can use Pay on Return" });
+            return res.status(400).json({ success: false, message: "Only confirmed bookings can use Pay on Return" });
         }
 
         // Send the email
         const emailResult = await sendPayOnReturnEmail(booking, booking.email);
 
         if (emailResult.success) {
-            res.json({ 
+            res.status(200).json({ 
                 success: true, 
                 message: "Pay on Return confirmation email sent successfully",
                 messageId: emailResult.messageId 
             });
         } else {
-            res.json({ 
+            res.status(502).json({ 
                 success: false, 
-                message: "Failed to send email: " + emailResult.error 
+                message: "Failed to send confirmation email"
             });
         }
     } catch (error) {
         console.error('Error sending Pay on Return email:', error);
-        res.json({ success: false, message: error.message });
+        res.status(500).json({ success: false, message: "Failed to send confirmation email" });
     }
 };
 
