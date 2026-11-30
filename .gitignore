@@ -17,5 +17,6 @@ frontend/.cache/
 frontend/.env
 # Private documents are served only through authorized download endpoints.
 backend/private-uploads/
+backend/uploads/
 .env.local
 backend/.env.local

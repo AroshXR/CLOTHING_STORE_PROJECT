@@ -5,11 +5,11 @@ import axios from 'axios';
 import AdminUserManagement from './AdminUserManagement';
 import Login from '../Login_Register/Login';
 
-jest.mock('axios', () => ({ get: jest.fn(), put: jest.fn() }));
-jest.mock('../../AuthGuard/authGuard', () => ({ useAuth: () => ({ currentUser: { username: 'Admin', type: 'Admin' }, login: jest.fn() }) }));
-jest.mock('../../config/api', () => ({ API_BASE_URL: 'http://api.test', mediaUrl: value => value, isApiMedia: () => false }));
+vi.mock('axios', () => ({ __esModule: true, default: { get: vi.fn(), put: vi.fn() } }));
+vi.mock('../../AuthGuard/authGuard', () => ({ useAuth: () => ({ currentUser: { username: 'Admin', type: 'Admin' }, login: vi.fn() }) }));
+vi.mock('../../config/api', () => ({ API_BASE_URL: 'http://api.test', mediaUrl: value => value, isApiMedia: () => false }));
 const show = component => render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{component}</MemoryRouter>);
-beforeEach(() => { jest.clearAllMocks(); });
+beforeEach(() => { vi.clearAllMocks(); });
 
 test('a retired account can be converted to a supported customer account', async () => {
   const user = { _id: 'legacy-user', username: 'Former staff', email: 'former@example.test', type: 'Tailor' };

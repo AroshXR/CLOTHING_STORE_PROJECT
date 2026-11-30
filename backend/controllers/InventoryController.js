@@ -1,5 +1,4 @@
 const MaterialInventory = require('../models/MaterialInventoryModel');
-const Supplier = require('../models/SupplierModel');
 
 // Email service - temporarily disabled for testing
 let sendLowStockAlert;
@@ -68,6 +67,7 @@ exports.importCSV = async (req, res) => {
     if (col.itemName === -1) return res.status(400).json({ message: 'CSV must include itemName column' });
 
     let created = 0, updated = 0, errors = 0;
+    const payloads = [];
 
     for (let i = 1; i < lines.length; i++) {
       const raw = lines[i];
@@ -85,38 +85,76 @@ exports.importCSV = async (req, res) => {
       try {
         const itemName = read(col.itemName);
         if (!itemName) continue;
-        const supplierName = read(col.supplierName);
-
-        // Try to find existing by itemName + supplierName
-        const q = supplierName ? { itemName, supplierName } : { itemName };
-        let doc = await MaterialInventory.findOne(q);
-
+        const supplierName = read(col.supplierName) || 'Unknown';
+        const rawQty = read(col.quantity);
+        const rawPrice = read(col.unitPrice);
+        const rawMin = read(col.minimumStock);
+        const quantity = rawQty === '' ? 0 : Number(rawQty);
+        const unitPrice = rawPrice === '' ? 0 : Number(rawPrice);
+        const minimumStock = rawMin === '' ? 0 : Number(rawMin);
+        if (!Number.isFinite(quantity) || quantity < 0 || !Number.isFinite(unitPrice) || unitPrice < 0 || !Number.isFinite(minimumStock) || minimumStock < 0) {
+          errors += 1;
+          continue;
+        }
+        const computedStatus = quantity === 0 ? 'out_of_stock' : quantity <= minimumStock ? 'low_stock' : 'available';
         const payload = {
           itemName,
           description: read(col.description),
-          quantity: Number(read(col.quantity)) || 0,
+          quantity,
           unit: read(col.unit) || 'pieces',
-          unitPrice: Number(read(col.unitPrice)) || 0,
+          unitPrice,
+          totalValue: quantity * unitPrice,
           supplierName,
           category: read(col.category) || 'Materials',
           location: read(col.location) || 'Main Warehouse',
-          minimumStock: Number(read(col.minimumStock)) || 0,
+          minimumStock,
+          status: computedStatus,
+          lastUpdated: new Date()
         };
-        // status recalculated by model virtual or keep provided if present
-        const s = read(col.status);
-        if (s) payload.status = s;
-
-        if (!doc) {
-          await MaterialInventory.create(payload);
-          created += 1;
-        } else {
-          Object.assign(doc, payload);
-          await doc.save();
-          updated += 1;
-        }
+        payloads.push(payload);
       } catch (e) {
         errors += 1;
       }
+    }
+
+    if (payloads.length) {
+      // Deduplicate repeated rows within the same CSV (latest row wins per key)
+      const dedupedMap = new Map();
+      for (const payload of payloads) {
+        const dedupKey = payload.supplierName ? `${payload.itemName}::${payload.supplierName}` : `${payload.itemName}::`;
+        dedupedMap.set(dedupKey, payload);
+      }
+      const uniquePayloads = [...dedupedMap.values()];
+
+      const existingDocs = await MaterialInventory.find({
+        itemName: { $in: uniquePayloads.map(p => p.itemName) }
+      }).select('_id itemName supplierName').lean();
+      const existingByKey = new Map();
+      const existingByName = new Map();
+      for (const doc of existingDocs) {
+        existingByKey.set(`${doc.itemName}::${doc.supplierName || ''}`, doc._id);
+        if (!existingByName.has(doc.itemName)) existingByName.set(doc.itemName, doc._id);
+      }
+
+      const bulkOps = [];
+      for (const payload of uniquePayloads) {
+        const matchId = payload.supplierName
+          ? existingByKey.get(`${payload.itemName}::${payload.supplierName}`)
+          : existingByName.get(payload.itemName);
+        if (matchId) {
+          bulkOps.push({ updateOne: { filter: { _id: matchId }, update: { $set: payload } } });
+          updated += 1;
+        } else {
+          const validationError = new MaterialInventory(payload).validateSync();
+          if (validationError) {
+            errors += 1;
+            continue;
+          }
+          bulkOps.push({ insertOne: { document: payload } });
+          created += 1;
+        }
+      }
+      if (bulkOps.length) await MaterialInventory.bulkWrite(bulkOps);
     }
 
     return res.status(200).json({ message: 'Import complete', created, updated, errors });
@@ -135,10 +173,11 @@ exports.getAllInventoryItems = async (req, res) => {
     if (status) query.status = status;
     if (supplierId) query.supplierId = supplierId;
     if (category) query.category = category;
-    if (search) {
+    if (typeof search === 'string' && search.trim()) {
+      const safeSearch = search.trim().slice(0, 200).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       query.$or = [
-        { itemName: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } }
+        { itemName: { $regex: safeSearch, $options: 'i' } },
+        { description: { $regex: safeSearch, $options: 'i' } }
       ];
     }
     
@@ -331,26 +370,24 @@ exports.checkLowStockAlerts = async (req, res) => {
       });
     }
     
-    const emailResults = [];
-    
-    for (const item of lowStockItems) {
-      try {
-        const result = await sendLowStockAlert(item);
-        emailResults.push({
+    const settled = await Promise.allSettled(lowStockItems.map(item => sendLowStockAlert(item)));
+    const emailResults = settled.map((entry, idx) => {
+      const item = lowStockItems[idx];
+      if (entry.status === 'fulfilled') {
+        return {
           itemName: item.itemName,
           status: item.status,
-          emailSent: result.success,
-          error: result.error || null
-        });
-      } catch (error) {
-        emailResults.push({
-          itemName: item.itemName,
-          status: item.status,
-          emailSent: false,
-          error: error.message
-        });
+          emailSent: entry.value.success,
+          error: entry.value.error || null
+        };
       }
-    }
+      return {
+        itemName: item.itemName,
+        status: item.status,
+        emailSent: false,
+        error: entry.reason?.message || 'Failed to send alert'
+      };
+    });
     
     res.status(200).json({
       message: `Processed ${lowStockItems.length} low stock items`,
@@ -367,36 +404,27 @@ exports.checkLowStockAlerts = async (req, res) => {
 // Get inventory dashboard stats
 exports.getInventoryStats = async (req, res) => {
   try {
-    const totalItems = await MaterialInventory.countDocuments();
-    const availableItems = await MaterialInventory.countDocuments({ status: 'available' });
-    const lowStockItems = await MaterialInventory.countDocuments({ status: 'low_stock' });
-    const outOfStockItems = await MaterialInventory.countDocuments({ status: 'out_of_stock' });
-    
-    // Calculate total inventory value
-    const items = await MaterialInventory.find();
-    const totalValue = items.reduce((sum, item) => sum + item.totalValue, 0);
-    
-    // Get items by category
-    const categoryStats = await MaterialInventory.aggregate([
-      {
-        $group: {
-          _id: '$category',
-          count: { $sum: 1 },
-          totalValue: { $sum: '$totalValue' }
-        }
-      }
+    const [statusStats, categoryStats, lowStockAlerts] = await Promise.all([
+      MaterialInventory.aggregate([
+        { $group: { _id: '$status', count: { $sum: 1 }, totalValue: { $sum: '$totalValue' } } }
+      ]),
+      MaterialInventory.aggregate([
+        { $group: { _id: '$category', count: { $sum: 1 }, totalValue: { $sum: '$totalValue' } } }
+      ]),
+      MaterialInventory.find({
+        status: { $in: ['low_stock', 'out_of_stock'] }
+      }).select('itemName quantity minimumStock status').lean()
     ]);
-    
-    // Get low stock alerts
-    const lowStockAlerts = await MaterialInventory.find({ 
-      status: { $in: ['low_stock', 'out_of_stock'] } 
-    }).select('itemName quantity minimumStock status');
-    
+
+    const statusMap = new Map(statusStats.map(s => [s._id, s.count]));
+    const totalItems = statusStats.reduce((sum, s) => sum + s.count, 0);
+    const totalValue = statusStats.reduce((sum, s) => sum + (s.totalValue || 0), 0);
+
     res.status(200).json({
       totalItems,
-      availableItems,
-      lowStockItems,
-      outOfStockItems,
+      availableItems: statusMap.get('available') || 0,
+      lowStockItems: statusMap.get('low_stock') || 0,
+      outOfStockItems: statusMap.get('out_of_stock') || 0,
       totalValue,
       categoryStats,
       lowStockAlerts
@@ -430,16 +458,17 @@ exports.searchInventoryItems = async (req, res) => {
   try {
     const { query } = req.query;
     
-    if (!query) {
+    if (typeof query !== 'string' || !query.trim()) {
       return res.status(400).json({ message: 'Search query is required' });
     }
+    const safeQuery = query.trim().slice(0, 200).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     
     const items = await MaterialInventory.find({
       $or: [
-        { itemName: { $regex: query, $options: 'i' } },
-        { description: { $regex: query, $options: 'i' } },
-        { category: { $regex: query, $options: 'i' } },
-        { supplierName: { $regex: query, $options: 'i' } }
+        { itemName: { $regex: safeQuery, $options: 'i' } },
+        { description: { $regex: safeQuery, $options: 'i' } },
+        { category: { $regex: safeQuery, $options: 'i' } },
+        { supplierName: { $regex: safeQuery, $options: 'i' } }
       ]
     }).populate('supplierId', 'name email').limit(20);
     

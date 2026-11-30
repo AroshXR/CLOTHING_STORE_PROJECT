@@ -6,84 +6,90 @@ const MaterialInventory = require('../models/MaterialInventoryModel');
 const addItemsToInventory = async (order) => {
   try {
     // Parse items string (assuming format: "Item1 x10, Item2 x5, Item3 x20")
-    const itemsString = order.items;
-    const itemsArray = itemsString.split(',').map(item => item.trim());
+    const itemsString = String(order.items || '');
+    const itemsArray = itemsString.split(',').map(item => item.trim()).filter(Boolean);
     
     const inventoryItems = [];
     
+    const computeInventoryStatus = (quantity, minimumStock = 10) => (
+      quantity === 0 ? 'out_of_stock' : quantity <= minimumStock ? 'low_stock' : 'available'
+    );
+
+    // Parse and merge duplicate item names within the same order
+    const mergedItemsMap = new Map();
+    const lineValue = itemsArray.length ? order.total / itemsArray.length : 0;
     for (const itemString of itemsArray) {
-      // Extract item name and quantity using regex
+      if (!itemString) continue;
       const match = itemString.match(/^(.+?)\s*x(\d+)$/i);
-      
-      if (match) {
-        const itemName = match[1].trim();
-        const quantity = parseInt(match[2]);
-        const unitPrice = order.total / itemsArray.length / quantity; // Estimate unit price
-        
-        // Check if item already exists in inventory
-        let existingItem = await MaterialInventory.findOne({ 
-          itemName: itemName,
-          supplierId: order.supplierId 
-        });
-        
-        if (existingItem) {
-          // Update existing item quantity
-          existingItem.quantity += quantity;
-          existingItem.totalValue = existingItem.quantity * existingItem.unitPrice;
-          existingItem.lastUpdated = new Date();
-          await existingItem.save();
-          inventoryItems.push(existingItem);
-        } else {
-          // Create new inventory item
-          const newInventoryItem = new MaterialInventory({
-            itemName: itemName,
-            quantity: quantity,
-            unitPrice: unitPrice,
-            totalValue: quantity * unitPrice,
-            supplierId: order.supplierId,
-            supplierName: order.supplierName,
-            orderId: order._id,
-            description: `Added from order #${order._id}`,
-            category: 'Materials',
-            unit: 'pieces'
-          });
-          
-          const savedItem = await newInventoryItem.save();
-          inventoryItems.push(savedItem);
-        }
+      const itemName = match ? match[1].trim() : itemString;
+      const quantity = match ? parseInt(match[2], 10) : 1;
+      const prev = mergedItemsMap.get(itemName);
+      if (prev) {
+        prev.quantity += quantity;
+        prev.totalLineValue += lineValue;
       } else {
-        // If format doesn't match, create with quantity 1
-        const unitPrice = order.total / itemsArray.length;
-        
-        let existingItem = await MaterialInventory.findOne({ 
-          itemName: itemString,
-          supplierId: order.supplierId 
-        });
-        
-        if (existingItem) {
-          existingItem.quantity += 1;
-          existingItem.totalValue = existingItem.quantity * existingItem.unitPrice;
-          existingItem.lastUpdated = new Date();
-          await existingItem.save();
-          inventoryItems.push(existingItem);
-        } else {
-          const newInventoryItem = new MaterialInventory({
-            itemName: itemString,
-            quantity: 1,
-            unitPrice: unitPrice,
-            totalValue: unitPrice,
-            supplierId: order.supplierId,
-            supplierName: order.supplierName,
-            orderId: order._id,
-            description: `Added from order #${order._id}`,
-            category: 'Materials',
-            unit: 'pieces'
-          });
-          
-          const savedItem = await newInventoryItem.save();
-          inventoryItems.push(savedItem);
-        }
+        mergedItemsMap.set(itemName, { itemName, quantity, totalLineValue: lineValue });
       }
+    }
+    const parsedItems = [...mergedItemsMap.values()].map(({ itemName, quantity, totalLineValue }) => ({
+      itemName,
+      quantity,
+      unitPrice: quantity > 0 ? totalLineValue / quantity : 0
+    }));
+
+    const existingDocs = parsedItems.length
+      ? await MaterialInventory.find({
+          supplierId: order.supplierId,
+          itemName: { $in: parsedItems.map(i => i.itemName) }
+        })
+      : [];
+    const existingMap = new Map(existingDocs.map(doc => [doc.itemName, doc]));
+    const bulkOps = [];
+    const toCreate = [];
+
+    for (const { itemName, quantity, unitPrice } of parsedItems) {
+      const existingItem = existingMap.get(itemName);
+      if (existingItem) {
+        existingItem.quantity += quantity;
+        existingItem.totalValue = existingItem.quantity * existingItem.unitPrice;
+        existingItem.status = computeInventoryStatus(existingItem.quantity, existingItem.minimumStock ?? 10);
+        existingItem.lastUpdated = new Date();
+        bulkOps.push({
+          updateOne: {
+            filter: { _id: existingItem._id },
+            update: {
+              $set: {
+                quantity: existingItem.quantity,
+                totalValue: existingItem.totalValue,
+                status: existingItem.status,
+                lastUpdated: existingItem.lastUpdated
+              }
+            }
+          }
+        });
+        inventoryItems.push(existingItem);
+      } else {
+        toCreate.push({
+          itemName,
+          quantity,
+          unitPrice,
+          totalValue: quantity * unitPrice,
+          status: computeInventoryStatus(quantity, 10),
+          supplierId: order.supplierId,
+          supplierName: order.supplierName,
+          orderId: order._id,
+          description: `Added from order #${order._id}`,
+          category: 'Materials',
+          unit: 'pieces',
+          lastUpdated: new Date()
+        });
+      }
+    }
+
+    if (bulkOps.length) await MaterialInventory.bulkWrite(bulkOps);
+    if (toCreate.length) {
+      const createdDocs = await MaterialInventory.insertMany(toCreate);
+      inventoryItems.push(...createdDocs);
     }
     
     console.log(`Added ${inventoryItems.length} items to inventory from order ${order._id}`);
@@ -94,35 +100,29 @@ const addItemsToInventory = async (order) => {
   }
 };
 
+const getSupplierOrderStatsMap = async (supplierIds) => {
+  if (!supplierIds.length) return new Map();
+  const rows = await SupplierOrder.aggregate([
+    { $match: { supplierId: { $in: supplierIds } } },
+    { $group: { _id: '$supplierId', totalOrders: { $sum: 1 }, lastOrder: { $max: '$orderDate' } } }
+  ]);
+  return new Map(rows.map(r => [String(r._id), { totalOrders: r.totalOrders, lastOrder: r.lastOrder || 'Never' }]));
+};
+
 // Get all suppliers
 exports.getAllSuppliers = async (req, res) => {
   try {
-    console.log('Fetching all suppliers');
     const suppliers = await Supplier.find().sort({ createdAt: -1 });
-    console.log('Found suppliers:', suppliers.length);
-    
-    // Automatically calculate and update order counts for each supplier
-    const suppliersWithOrderCounts = await Promise.all(
-      suppliers.map(async (supplier) => {
-        // Count orders for this supplier
-        const orderCount = await SupplierOrder.countDocuments({ supplierId: supplier._id });
-        
-        // Find the most recent order date
-        const latestOrder = await SupplierOrder.findOne({ supplierId: supplier._id })
-          .sort({ orderDate: -1 })
-          .select('orderDate');
-        
-        const lastOrderDate = latestOrder ? latestOrder.orderDate : 'Never';
-        
-        // Return supplier with updated counts (without saving to database)
-        return {
-          ...supplier.toObject(),
-          totalOrders: orderCount,
-          lastOrder: lastOrderDate
-        };
-      })
-    );
-    
+    const statsMap = await getSupplierOrderStatsMap(suppliers.map(s => s._id));
+    const suppliersWithOrderCounts = suppliers.map((supplier) => {
+      const stats = statsMap.get(String(supplier._id)) || { totalOrders: 0, lastOrder: 'Never' };
+      return {
+        ...supplier.toObject(),
+        totalOrders: stats.totalOrders,
+        lastOrder: stats.lastOrder
+      };
+    });
+
     res.status(200).json(suppliersWithOrderCounts);
   } catch (error) {
     console.error('Error fetching suppliers:', error);
@@ -244,40 +244,48 @@ exports.createOrder = async (req, res) => {
 // Update order
 exports.updateOrder = async (req, res) => {
   try {
-    // Get the current order to check status change
-    const currentOrder = await SupplierOrder.findById(req.params.id);
-    if (!currentOrder) {
-      return res.status(404).json({ message: 'Order not found' });
+    const transitioningToCompleted = req.body.status === 'completed';
+    if (transitioningToCompleted) {
+      // Atomically claim the transition to 'completed' to prevent TOCTOU double-restock races
+      const previousOrder = await SupplierOrder.findOne({ _id: req.params.id }).select('status').lean();
+      if (!previousOrder) {
+        return res.status(404).json({ message: 'Order not found' });
+      }
+      if (previousOrder.status !== 'completed') {
+        const claimed = await SupplierOrder.findOneAndUpdate(
+          { _id: req.params.id, status: { $ne: 'completed' } },
+          req.body,
+          { new: true, runValidators: true }
+        );
+        if (!claimed) {
+          return res.status(409).json({ message: 'Order was already completed concurrently' });
+        }
+        try {
+          const inventoryItems = await addItemsToInventory(claimed);
+          return res.status(200).json({
+            order: claimed,
+            message: `Order completed successfully. ${inventoryItems.length} items added to inventory.`,
+            inventoryItems
+          });
+        } catch (inventoryError) {
+          console.error('Error adding items to inventory, rolling back order status:', inventoryError);
+          await SupplierOrder.findByIdAndUpdate(claimed._id, { $set: { status: previousOrder.status } }).catch(() => {});
+          return res.status(500).json({
+            message: 'Failed to add items to inventory; order status was rolled back',
+            error: inventoryError.message
+          });
+        }
+      }
     }
-    
+
     const order = await SupplierOrder.findByIdAndUpdate(
       req.params.id,
       req.body,
       { new: true, runValidators: true }
     );
-    
-    // If status changed to 'completed', add items to inventory
-    if (currentOrder.status !== 'completed' && req.body.status === 'completed') {
-      try {
-        const inventoryItems = await addItemsToInventory(order);
-        console.log(`Order ${order._id} completed. Added ${inventoryItems.length} items to inventory.`);
-        
-        return res.status(200).json({
-          order,
-          message: `Order completed successfully. ${inventoryItems.length} items added to inventory.`,
-          inventoryItems
-        });
-      } catch (inventoryError) {
-        console.error('Error adding items to inventory:', inventoryError);
-        // Still return the updated order even if inventory update fails
-        return res.status(200).json({
-          order,
-          warning: 'Order updated but failed to add items to inventory',
-          error: inventoryError.message
-        });
-      }
+    if (!order) {
+      return res.status(404).json({ message: 'Order not found' });
     }
-    
     res.status(200).json(order);
   } catch (error) {
     res.status(400).json({ message: 'Error updating order', error: error.message });
@@ -308,20 +316,20 @@ exports.deleteOrder = async (req, res) => {
 // Get dashboard statistics
 exports.getDashboardStats = async (req, res) => {
   try {
-    const totalSuppliers = await Supplier.countDocuments();
-    const activeSuppliers = await Supplier.countDocuments({ status: 'active' });
-    const totalOrders = await SupplierOrder.countDocuments();
-    const pendingOrders = await SupplierOrder.countDocuments({ status: 'pending' });
-    
-    const orders = await SupplierOrder.find();
-    const totalValue = orders.reduce((sum, order) => sum + order.total, 0);
-    
+    const [supplierStats, orderStats] = await Promise.all([
+      Supplier.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+      SupplierOrder.aggregate([{ $group: { _id: '$status', count: { $sum: 1 }, totalValue: { $sum: '$total' } } }])
+    ]);
+
+    const supplierMap = new Map(supplierStats.map(s => [s._id, s.count]));
+    const orderMap = new Map(orderStats.map(s => [s._id, s.count]));
+
     res.status(200).json({
-      totalSuppliers,
-      activeSuppliers,
-      totalOrders,
-      pendingOrders,
-      totalValue
+      totalSuppliers: supplierStats.reduce((sum, s) => sum + s.count, 0),
+      activeSuppliers: supplierMap.get('active') || 0,
+      totalOrders: orderStats.reduce((sum, s) => sum + s.count, 0),
+      pendingOrders: orderMap.get('pending') || 0,
+      totalValue: orderStats.reduce((sum, s) => sum + (s.totalValue || 0), 0)
     });
   } catch (error) {
     res.status(500).json({ message: 'Error fetching dashboard stats', error: error.message });
@@ -333,40 +341,30 @@ exports.fixSupplierOrderCounts = async (req, res) => {
   try {
     console.log('Starting supplier order count fix...');
     
-    // Get all suppliers
     const suppliers = await Supplier.find();
-    console.log(`Found ${suppliers.length} suppliers to update`);
-    
-    let updatedCount = 0;
-    
+    const statsMap = await getSupplierOrderStatsMap(suppliers.map(s => s._id));
+    const bulkOps = [];
+
     for (const supplier of suppliers) {
-      // Count orders for this supplier
-      const orderCount = await SupplierOrder.countDocuments({ supplierId: supplier._id });
-      
-      // Find the most recent order date
-      const latestOrder = await SupplierOrder.findOne({ supplierId: supplier._id })
-        .sort({ orderDate: -1 })
-        .select('orderDate');
-      
-      const lastOrderDate = latestOrder ? latestOrder.orderDate : 'Never';
-      
-      // Update supplier if values are different
-      if (supplier.totalOrders !== orderCount || supplier.lastOrder !== lastOrderDate) {
-        supplier.totalOrders = orderCount;
-        supplier.lastOrder = lastOrderDate;
-        await supplier.save();
-        updatedCount++;
-        
-        console.log(`Updated supplier ${supplier.name}: ${orderCount} orders, last order: ${lastOrderDate}`);
+      const stats = statsMap.get(String(supplier._id)) || { totalOrders: 0, lastOrder: 'Never' };
+      if (supplier.totalOrders !== stats.totalOrders || supplier.lastOrder !== stats.lastOrder) {
+        supplier.totalOrders = stats.totalOrders;
+        supplier.lastOrder = stats.lastOrder;
+        bulkOps.push({
+          updateOne: {
+            filter: { _id: supplier._id },
+            update: { $set: { totalOrders: stats.totalOrders, lastOrder: stats.lastOrder, updatedAt: new Date() } }
+          }
+        });
       }
     }
-    
-    console.log(`Fix completed. Updated ${updatedCount} suppliers.`);
-    
+
+    if (bulkOps.length) await Supplier.bulkWrite(bulkOps);
+
     res.status(200).json({
       message: 'Supplier order counts fixed successfully',
       totalSuppliers: suppliers.length,
-      updatedSuppliers: updatedCount,
+      updatedSuppliers: bulkOps.length,
       details: suppliers.map(s => ({
         name: s.name,
         totalOrders: s.totalOrders,

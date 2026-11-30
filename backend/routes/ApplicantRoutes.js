@@ -1,11 +1,13 @@
 const router = require('express').Router();
+const fs = require('fs');
 const multer = require('multer');
 const path = require('path');
 const { protect, adminOnly, applicantAccess } = require('../middleware/auth');
 const ctrl = require('../controllers/ApplicantController');
+const resumesDir = path.join(__dirname, '..', 'uploads', 'resumes');
 const upload = multer({
   storage: multer.diskStorage({
-    destination: (_req, _file, done) => done(null, path.join(__dirname, '..', 'uploads', 'resumes')),
+    destination: (_req, _file, done) => fs.mkdir(resumesDir, { recursive: true }, (err) => done(err, resumesDir)),
     filename: (_req, file, done) => done(null, 'resume-' + require('crypto').randomUUID() + path.extname(file.originalname).toLowerCase())
   }),
   limits: { fileSize: 5 * 1024 * 1024 },
@@ -14,8 +16,8 @@ const upload = multer({
     done(allowed ? null : new Error('Only PDF and Word documents are accepted'), allowed);
   }
 });
-router.post('/', upload.single('resume'), ctrl.addApplicant);
 router.use(protect);
+router.post('/', upload.single('resume'), ctrl.addApplicant);
 router.get('/', ctrl.getAllApplicants);
 router.get('/analytics', adminOnly, ctrl.getRecruitmentAnalytics);
 router.get('/reports', adminOnly, ctrl.getApplicantReport);

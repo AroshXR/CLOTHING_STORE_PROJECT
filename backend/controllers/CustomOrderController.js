@@ -25,11 +25,11 @@ exports.listAll = async (req, res) => {
     query.status = req.query.status === 'pending' ? { $in: pendingStatuses } : req.query.status;
   }
   if (req.query.id) { checkId(req.query.id); query._id = req.query.id; }
-  const docs = await populate(CustomOrder.find(query).sort({ createdAt: -1 }));
+  const docs = await populate(CustomOrder.find(query).sort({ createdAt: -1 })).lean();
   res.json({ status: 'ok', count: docs.length, data: docs });
 };
 exports.listMine = async (req, res) => {
-  const docs = await populate(CustomOrder.find({ customerId: req.user._id }).sort({ createdAt: -1 }));
+  const docs = await populate(CustomOrder.find({ customerId: req.user._id }).sort({ createdAt: -1 })).lean();
   res.json({ status: 'ok', count: docs.length, data: docs });
 };
 exports.getOne = async (req, res) => res.json({ status: 'ok', data: await authorizedOrder(req.user, req.params.id) });

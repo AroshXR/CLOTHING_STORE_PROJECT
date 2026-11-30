@@ -3,11 +3,19 @@ const configured = (process.env.REACT_APP_API_BASE_URL || '').trim().replace(/\/
 export const API_BASE_URL = configured || (process.env.NODE_ENV === 'development' ? 'http://localhost:5001' : '');
 export const apiUrl = path => API_BASE_URL + (path.startsWith('/') ? path : '/' + path);
 export function apiFetch(url, options = {}) {
+  const resolvedUrl = typeof url === 'string' && url.startsWith('/') && !url.startsWith('//') ? apiUrl(url) : url;
   const headers = new Headers(options.headers), token = localStorage.getItem('token');
-  const target = new URL(url, window.location.origin), api = new URL(API_BASE_URL || window.location.origin, window.location.origin);
-  if (token && target.origin === api.origin) headers.set('Authorization', 'Bearer ' + token);
-  if (target.origin !== api.origin) headers.delete('Authorization');
-  return window.fetch(url, { ...options, headers });
+  const api = new URL(API_BASE_URL || window.location.origin, window.location.origin);
+  let sameApiOrigin = false;
+  try {
+    const target = new URL(resolvedUrl, window.location.origin);
+    sameApiOrigin = target.origin === api.origin;
+  } catch (_) {
+    sameApiOrigin = false;
+  }
+  if (token && sameApiOrigin) headers.set('Authorization', 'Bearer ' + token);
+  if (!sameApiOrigin) headers.delete('Authorization');
+  return window.fetch(resolvedUrl, { ...options, headers });
 }
 export function mediaUrl(source) {
   if (!source || typeof source !== 'string') return '';
@@ -24,9 +32,17 @@ export function isApiMedia(source) {
 axios.interceptors.request.use(config => {
   config.headers ||= {};
   const token = localStorage.getItem('token');
-  const target = new URL(config.url || '/', window.location.origin), api = new URL(API_BASE_URL || window.location.origin, window.location.origin);
-  if (token && target.origin === api.origin) config.headers.Authorization = 'Bearer ' + token;
-  if (target.origin !== api.origin) {
+  const api = new URL(API_BASE_URL || window.location.origin, window.location.origin);
+  let sameApiOrigin = false;
+  try {
+    const base = config.baseURL || API_BASE_URL || window.location.origin;
+    const target = new URL(config.url || '/', base);
+    sameApiOrigin = target.origin === api.origin;
+  } catch (_) {
+    sameApiOrigin = false;
+  }
+  if (token && sameApiOrigin) config.headers.Authorization = 'Bearer ' + token;
+  if (!sameApiOrigin) {
     for (const name of Object.keys(config.headers)) if (name.toLowerCase() === 'authorization') delete config.headers[name];
   }
   return config;

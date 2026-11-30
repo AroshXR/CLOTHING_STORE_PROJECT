@@ -1,96 +1,101 @@
+import React, { Suspense, lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import AppShell from './Components/Layout/AppShell';
 import NotFound from './Components/Layout/NotFound';
 import { AuthProvider } from './AuthGuard/authGuard';
 import { BrandingProvider } from './config/branding';
-import SiteSettings from './pages/admin/SiteSettings';
 import ProtectedRoute from './AuthGuard/ProtectedRoute';
-import Home from './Components/Home/Home';
-import Splash from './Components/Editorial/Splash';
-import About from './Components/Editorial/About';
-import LoginPage from './Components/Login_Register/Login';
-import RegisterPage from './Components/Login_Register/Register';
-import ClothCustomizer from './Components/clothing-customizer/ClothCustomizer';
-import Career from './Components/Career/Career';
-import ApplicantDashboard from './Components/ApplicantDashboard/ApplicantDashboard';
-import AdminJobManagement from './Components/AdminJobManagement/AdminJobManagement';
-import AdminApplicantManagement from './Components/AdminApplicantManagement/AdminApplicantManagement';
-import AdminApplicantDetail from './Components/AdminApplicantManagement/AdminApplicantDetail';
-import AdminPanel from './Components/AdminPanel/AdminPanel';
-import ContactUs from './Components/ContactUsPage/ContactUsPage';
-import OrderManagement from './Components/OrderManagement/OrderManagement';
-import PaymentManagement from './Components/PaymentManagement/PaymentManagement';
-import PaymentDetailsDisplay from './Components/PaymentDetailsDisplay/PaymentDetailsDisplay';
-import UserHome from './Components/Home/UserHome/UserHome';
-import SupplierManagement from './Components/Supplier-management/SupplierManagement';
-import MaterialInventoryManagement from './Components/MaterialInventory-management/MaterialInventoryManagement';
-import SkinToneColorGuide from './Components/SkinToneColorGuide/SkinToneColorGuide';
-import Unauthorized from './Components/Unauthorized/Unauthorized';
-import UserAccount from './Components/UserManagement/UserAccount';
-import AdminUserManagement from './Components/AdminManagement/AdminUserManagement';
-import PrivacyPolicy from './Components/PrivacyPolicy_Terms/PrivacyPolicy';
-import TermsConditions from './Components/PrivacyPolicy_Terms/TermsAndConditions';
-import Outlet from './Components/Outlet/Outlet';
-import OutletDetail from './Components/Outlet/OutletDetail';
-import AdminOutlet from './Components/AdminOutlet/AdminOutlet';
-import ClothingInventoryManagement from './Components/ClothingInventoryManagement/ClothingInventoryManagement';
-import OrderSummaryPage from './Components/OrderManagement/OrderSummaryPage';
-import BookingReport from './pages/admin/BookingReport';
-import LearnMore from './Components/LearnMore/LearnMore';
 
+const SiteSettings = lazy(() => import('./pages/admin/SiteSettings'));
+const HomeLanding = lazy(() => import('./Components/Editorial/HomeLanding'));
+const Splash = lazy(() => import('./Components/Editorial/Splash'));
+const About = lazy(() => import('./Components/Editorial/About'));
+const LoginPage = lazy(() => import('./Components/Login_Register/Login'));
+const RegisterPage = lazy(() => import('./Components/Login_Register/Register'));
+const ClothingStudio = lazy(() => import('./Components/clothing-customizer/studio/ClothingStudio'));
+const Career = lazy(() => import('./Components/Career/Career'));
+const ApplicantDashboard = lazy(() => import('./Components/ApplicantDashboard/ApplicantDashboard'));
+const AdminJobManagement = lazy(() => import('./Components/AdminJobManagement/AdminJobManagement'));
+const AdminApplicantManagement = lazy(() => import('./Components/AdminApplicantManagement/AdminApplicantManagement'));
+const AdminApplicantDetail = lazy(() => import('./Components/AdminApplicantManagement/AdminApplicantDetail'));
+const AdminPanel = lazy(() => import('./Components/AdminPanel/AdminPanel'));
+const Contact = lazy(() => import('./Components/Editorial/Contact'));
+const OrderManagement = lazy(() => import('./Components/OrderManagement/OrderManagement'));
+const PaymentManagement = lazy(() => import('./Components/PaymentManagement/PaymentManagement'));
+const PaymentDetailsDisplay = lazy(() => import('./Components/PaymentDetailsDisplay/PaymentDetailsDisplay'));
+const SupplierManagement = lazy(() => import('./Components/Supplier-management/SupplierManagement'));
+const MaterialInventoryManagement = lazy(() => import('./Components/MaterialInventory-management/MaterialInventoryManagement'));
+const SkinToneColorGuide = lazy(() => import('./Components/SkinToneColorGuide/SkinToneColorGuide'));
+const Unauthorized = lazy(() => import('./Components/Unauthorized/Unauthorized'));
+const UserAccount = lazy(() => import('./Components/UserManagement/UserAccount'));
+const AdminUserManagement = lazy(() => import('./Components/AdminManagement/AdminUserManagement'));
+const PrivacyPolicy = lazy(() => import('./Components/PrivacyPolicy_Terms/PrivacyPolicy'));
+const TermsConditions = lazy(() => import('./Components/PrivacyPolicy_Terms/TermsAndConditions'));
+const Outlet = lazy(() => import('./Components/Outlet/Outlet'));
+const OutletDetail = lazy(() => import('./Components/Outlet/OutletDetail'));
+const AdminOutlet = lazy(() => import('./Components/AdminOutlet/AdminOutlet'));
+const ClothingInventoryManagement = lazy(() => import('./Components/ClothingInventoryManagement/ClothingInventoryManagement'));
+const OrderSummaryPage = lazy(() => import('./Components/OrderManagement/OrderSummaryPage'));
+const BookingReport = lazy(() => import('./pages/admin/BookingReport'));
+const LearnMore = lazy(() => import('./Components/LearnMore/LearnMore'));
 
-import RentalHome from './pages/RentalHome';
-import OutfitDetails from './pages/OutfitDetails';
-import Outfits from './pages/Outfits';
-import MyBookings from './pages/MyBookings';
-import EditBooking from './pages/EditBooking';
-import Layout from './pages/owner/Layout';
-import Dashboard from './pages/owner/Dashboard';
-import AddOutfit from './pages/owner/AddOutfit';
-import EditOutfit from './pages/owner/EditOutfit';
-import ManageOutfits from './pages/owner/ManageOutfits';
-import ManageBookings from './pages/owner/ManageBookings';
-import Reports from './pages/owner/Reports';
-//import { Toaster} from 'react-hot-toast'
+const Rentals = lazy(() => import('./Components/Editorial/Rentals'));
+const OutfitDetails = lazy(() => import('./pages/OutfitDetails'));
+const Outfits = lazy(() => import('./pages/Outfits'));
+const MyBookings = lazy(() => import('./pages/MyBookings'));
+const EditBooking = lazy(() => import('./pages/EditBooking'));
+const Layout = lazy(() => import('./pages/owner/Layout'));
+const Dashboard = lazy(() => import('./pages/owner/Dashboard'));
+const AddOutfit = lazy(() => import('./pages/owner/AddOutfit'));
+const EditOutfit = lazy(() => import('./pages/owner/EditOutfit'));
+const ManageOutfits = lazy(() => import('./pages/owner/ManageOutfits'));
+const ManageBookings = lazy(() => import('./pages/owner/ManageBookings'));
+const Reports = lazy(() => import('./pages/owner/Reports'));
 
-import AdminHub from './Components/AdminHub/AdminHub';
-import AdminCustomOrders from './pages/admin/CustomOrders';
-import AdminCustomOrderDetail from './pages/admin/CustomOrderDetail';
-import AdminClothCustomizer from './Components/clothing-customizer/admin-cloth-customizer';
-
-// Gate that redirects logged-in customers to UserHome on outlet routes only
-const OutletGate = ({ id = null }) => {
-  // Always allow access to Outlet and OutletDetail for all roles
-  // Render Outlet or OutletDetail based on whether an id is provided via route match
-  return id ? <OutletDetail /> : <Outlet />;
-};
-
+const AdminHub = lazy(() => import('./Components/AdminHub/AdminHub'));
+const AdminCustomOrders = lazy(() => import('./pages/admin/CustomOrders'));
+const AdminCustomOrderDetail = lazy(() => import('./pages/admin/CustomOrderDetail'));
+const AdminClothCustomizer = lazy(() => import('./Components/clothing-customizer/admin-cloth-customizer'));
 
 function App() {
   return (
     <BrandingProvider><AuthProvider><AppShell>
-      
+      <Suspense fallback={<div className="p-8 text-center" role="status">Loading…</div>}>
       <Routes>
         <Route path="/admin/site-settings" element={<ProtectedRoute allowedUserTypes="Admin"><SiteSettings /></ProtectedRoute>} />
         {/* Public routes */}
         <Route path="/" element={<Splash />} />
-        <Route path="/home" element={<Home />} />
+        <Route path="/home" element={<HomeLanding />} />
         <Route path="/about" element={<About />} />
         <Route path="/learn-more" element={<LearnMore />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
-        <Route path="/contact" element={<ContactUs />} />
+        <Route path="/contact" element={<Contact />} />
         <Route path="/career" element={<Career />} />
-        <Route path="/customizer" element={<ClothCustomizer />} />
-        <Route path="/outlet" element={<OutletGate />} />
-        <Route path="/outlet/:id" element={<OutletGate id />} />
+        <Route path="/customizer" element={<ClothingStudio />} />
+        <Route path="/outlet" element={<Outlet />} />
+        <Route path="/outlet/:id" element={<OutletDetail />} />
         <Route path="/unauthorized" element={<Unauthorized />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/terms" element={<TermsConditions />} />
-        <Route path="/orderSummary" element={<OrderSummaryPage />} />
+        <Route
+          path="/orderSummary"
+          element={(
+            <ProtectedRoute allowedUserTypes="Admin">
+              <OrderSummaryPage />
+            </ProtectedRoute>
+          )}
+        />
 
         {/* Applicant and informational routes */}
-        <Route path="/applicant-dashboard" element={<ApplicantDashboard />} />
+        <Route
+          path="/applicant-dashboard"
+          element={(
+            <ProtectedRoute allowedUserTypes={["Applicant", "Admin"]}>
+              <ApplicantDashboard />
+            </ProtectedRoute>
+          )}
+        />
         <Route path="/color-guide" element={<SkinToneColorGuide />} />
 
         {/* Authenticated customer & applicant routes */}
@@ -98,14 +103,14 @@ function App() {
           path="/userHome"
           element={(
             <ProtectedRoute allowedUserTypes={["Customer", "Applicant"]}>
-              <UserHome />
+              <HomeLanding />
             </ProtectedRoute>
           )}
         />
         <Route
           path="/orderManagement"
           element={(
-            <ProtectedRoute allowedUserTypes={["Customer", "Applicant"]}>
+            <ProtectedRoute allowedUserTypes={["Customer", "Applicant", "Admin"]}>
               <OrderManagement />
             </ProtectedRoute>
           )}
@@ -113,7 +118,7 @@ function App() {
         <Route
           path="/paymentManagement"
           element={(
-            <ProtectedRoute allowedUserTypes={["Customer", "Applicant"]}>
+            <ProtectedRoute allowedUserTypes={["Customer", "Applicant", "Admin"]}>
               <PaymentManagement />
             </ProtectedRoute>
           )}
@@ -254,13 +259,13 @@ function App() {
         />
 
 
-        <Route path='/rentalHome' element={<RentalHome />}/>
+        <Route path='/rentalHome' element={<Rentals />}/>
         <Route path='/outfit-details/:id' element = {<OutfitDetails/>}/>
         <Route path='/outfits' element = {<Outfits/>}/>
         <Route 
           path='/my-bookings' 
           element={
-            <ProtectedRoute allowedUserTypes={["Customer", "Applicant"]}>
+            <ProtectedRoute allowedUserTypes={["Customer", "Applicant", "Admin"]}>
               <MyBookings />
             </ProtectedRoute>
           }
@@ -268,7 +273,7 @@ function App() {
         <Route 
           path='/edit-booking/:bookingId' 
           element={
-            <ProtectedRoute allowedUserTypes={["Customer", "Applicant"]}>
+            <ProtectedRoute allowedUserTypes={["Customer", "Applicant", "Admin"]}>
               <EditBooking />
             </ProtectedRoute>
           }
@@ -294,6 +299,7 @@ function App() {
 
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </Suspense>
     </AppShell></AuthProvider></BrandingProvider>
   );
 }

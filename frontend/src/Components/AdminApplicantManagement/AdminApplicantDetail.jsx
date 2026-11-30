@@ -174,7 +174,7 @@ export default function AdminApplicantDetail() {
         const mod = await import('socket.io-client');
         const io = mod.io || mod.default;
         if (!io) throw new Error('socket.io-client not available');
-        const socket = io(API_BASE_URL, { transports: ['websocket'], reconnection: true, auth: { token: localStorage.getItem('token') } });
+        const socket = io(API_BASE_URL || undefined, { transports: ['websocket'], reconnection: true, auth: { token: localStorage.getItem('token') } });
 
         const onChange = (payload) => {
           if (!payload || !payload.id || payload.id === id) {

@@ -3,35 +3,65 @@ const { isAdmin } = require('../middleware/auth');
 const Booking = require("../models/Booking");
 const Outfit = require("../models/Outfit");
 const { sendPayOnReturnEmail } = require("../services/emailService");
+const { escapeHtml } = require("../services/siteSettingsService");
 const puppeteer = require('puppeteer');
 
-// Function to check the availability of the Outfit at a given date
-const checkAvailability = async (outfit, reservationDate, returnDate) => {
-    const bookings = await Booking.find({
-        outfit,
-        status: { $in: ["pending", "confirmed"] }, // Check both pending and confirmed bookings
-        reservationDate: { $lte: returnDate },
-        returnDate: { $gte: reservationDate },
-    });
-    return bookings.length === 0;
+let sharedBrowserPromise = null;
+const getPdfBrowser = async () => {
+    if (!sharedBrowserPromise) {
+        sharedBrowserPromise = puppeteer.launch({
+            headless: true,
+            args: ['--no-sandbox', '--disable-setuid-sandbox']
+        }).then((browser) => {
+            browser.on('disconnected', () => { sharedBrowserPromise = null; });
+            return browser;
+        }).catch((err) => {
+            sharedBrowserPromise = null;
+            throw err;
+        });
+    }
+    return sharedBrowserPromise;
 };
+
+const closePdfBrowser = async () => {
+    const pending = sharedBrowserPromise;
+    sharedBrowserPromise = null;
+    if (!pending) return;
+    try {
+        const browser = await pending;
+        await browser.close();
+    } catch (_) {
+        // Ignore shutdown errors if browser already exited
+    }
+};
+
+['SIGINT', 'SIGTERM'].forEach((signal) => {
+    process.once(signal, () => {
+        closePdfBrowser().catch(() => {});
+    });
+});
 
 // API to check availability of Outfit for given Date and Location
 const checkAvailabilityOfOutfit = async (req, res) => {
     try {
         const { location, reservationDate, returnDate } = req.body;
+        if (typeof location !== 'string' || !location.trim() || typeof reservationDate !== 'string' || typeof returnDate !== 'string') {
+            return res.status(400).json({ success: false, message: 'Valid location, reservationDate, and returnDate are required' });
+        }
 
         // Fetch all available outfits for the given location
-        const outfits = await Outfit.find({ location, isAvailable: true });
-
-        // Check outfit availability for the given date range using promises
-        const availableOutfitsPromises = outfits.map(async (outfit) => {
-            const isAvailable = await checkAvailability(outfit._id, reservationDate, returnDate);
-            return { ...outfit._doc, isAvailable };
-        });
-
-        let availableOutfits = await Promise.all(availableOutfitsPromises);
-        availableOutfits = availableOutfits.filter(outfit => outfit.isAvailable === true);
+        const outfits = await Outfit.find({ location: location.trim(), isAvailable: true });
+        const bookedIds = outfits.length
+            ? new Set((await Booking.distinct('outfit', {
+                outfit: { $in: outfits.map(o => o._id) },
+                status: { $in: ["pending", "confirmed"] },
+                reservationDate: { $lte: returnDate },
+                returnDate: { $gte: reservationDate }
+            })).map(String))
+            : new Set();
+        const availableOutfits = outfits
+            .filter(outfit => !bookedIds.has(String(outfit._id)))
+            .map(outfit => ({ ...outfit._doc, isAvailable: true }));
 
         res.json({ success: true, availableOutfits });
     } catch (error) {
@@ -50,7 +80,7 @@ const createBooking = async (req, res) => {
 const getUserBooking = async (req, res) => {
     try {
         const { _id } = req.user;
-        const bookings = await Booking.find({ user: _id }).populate("outfit").sort({ createdAt: -1 });
+        const bookings = await Booking.find({ user: _id }).populate("outfit").sort({ createdAt: -1 }).lean();
 
         res.json({ success: true, bookings });
     } catch (error) {
@@ -77,7 +107,8 @@ const getOwnerBooking = async (req, res) => {
         const bookings = await Booking.find(bookingQuery)
             .populate('outfit').populate('user', 'username email')
             .select("-user.password")
-            .sort({ createdAt: -1 });
+            .sort({ createdAt: -1 })
+            .lean();
 
         res.json({ success: true, bookings });
     } catch (error) {
@@ -117,81 +148,70 @@ const getBookingById = async (req, res) => {
     }
 };
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ALLOWED_BOOKING_STATUSES = new Set(['pending', 'confirmed', 'cancelled']);
+
+const buildBookingReportData = async (req) => {
+    const rawStart = typeof req.query.startDate === 'string' && ISO_DATE_RE.test(req.query.startDate) ? req.query.startDate : '';
+    const rawEnd = typeof req.query.endDate === 'string' && ISO_DATE_RE.test(req.query.endDate) ? req.query.endDate : '';
+    const { status, location } = req.query;
+    const query = isAdmin(req.user) ? {} : { owner: req.user._id };
+
+    if (rawStart && rawEnd) {
+        query.createdAt = {
+            $gte: new Date(rawStart),
+            $lte: new Date(rawEnd + 'T23:59:59.999Z')
+        };
+    }
+
+    if (typeof status === 'string' && status !== 'all' && ALLOWED_BOOKING_STATUSES.has(status)) {
+        query.status = status;
+    }
+
+    let bookings = await Booking.find(query)
+        .populate({ path: 'outfit', select: 'brand model category pricePerDay location image' })
+        .populate({ path: 'user', select: 'username email' })
+        .populate({ path: 'owner', select: 'username email' })
+        .sort({ createdAt: -1 })
+        .lean();
+
+    if (location && location !== 'all') {
+        bookings = bookings.filter(booking => booking.outfit && booking.outfit.location === location);
+    }
+
+    const totalBookings = bookings.length;
+    const totalRevenue = bookings
+        .filter(booking => booking.status === 'confirmed')
+        .reduce((sum, booking) => sum + Number(booking.price || 0), 0);
+
+    const statusCounts = bookings.reduce((acc, booking) => {
+        acc[booking.status] = (acc[booking.status] || 0) + 1;
+        return acc;
+    }, {});
+
+    return {
+        bookings,
+        summary: {
+            totalBookings,
+            totalRevenue,
+            statusCounts,
+            reportPeriod: {
+                startDate: rawStart || 'All time',
+                endDate: rawEnd || 'Present'
+            }
+        }
+    };
+};
+
 //API to generate booking report for admin
 const generateBookingReport = async (req, res) => {
     try {
-        const { role, type } = req.user;
-        
-        // Only admin can generate reports
+        const { role } = req.user;
         if (role !== 'owner' && !isAdmin(req.user)) {
             return res.json({ success: false, message: "Unauthorized - Admin access required" });
         }
 
-        const { startDate, endDate, status, location } = req.query;
-        
-        // Build query based on filters
-        let query = isAdmin(req.user) ? {} : { owner: req.user._id };
-        
-        // Date filter
-        if (startDate && endDate) {
-            query.createdAt = {
-                $gte: new Date(startDate),
-                $lte: new Date(endDate + 'T23:59:59.999Z')
-            };
-        }
-        
-        // Status filter
-        if (status && status !== 'all') {
-            query.status = status;
-        }
-        
-        // Get all bookings with populated data
-        let bookings = await Booking.find(query)
-            .populate({
-                path: 'outfit',
-                select: 'brand model category pricePerDay location image'
-            })
-            .populate({
-                path: 'user',
-                select: 'username email'
-            })
-            .populate({
-                path: 'owner',
-                select: 'username email'
-            })
-            .sort({ createdAt: -1 });
-
-        // Location filter (after population)
-        if (location && location !== 'all') {
-            bookings = bookings.filter(booking => 
-                booking.outfit && booking.outfit.location === location
-            );
-        }
-
-        // Calculate summary statistics
-        const totalBookings = bookings.length;
-        const totalRevenue = bookings
-            .filter(booking => booking.status === 'confirmed')
-            .reduce((sum, booking) => sum + booking.price, 0);
-        
-        const statusCounts = bookings.reduce((acc, booking) => {
-            acc[booking.status] = (acc[booking.status] || 0) + 1;
-            return acc;
-        }, {});
-
-        const reportData = {
-            bookings,
-            summary: {
-                totalBookings,
-                totalRevenue,
-                statusCounts,
-                reportPeriod: {
-                    startDate: startDate || 'All time',
-                    endDate: endDate || 'Present'
-                }
-            }
-        };
-
+        const reportData = await buildBookingReportData(req);
         res.json({ success: true, reportData });
     } catch (error) {
         console.log(error.message);
@@ -255,74 +275,12 @@ const sendPayOnReturnConfirmation = async (req, res) => {
 //API to generate booking report as PDF
 const generateBookingReportPDF = async (req, res) => {
     try {
-        const { role, type } = req.user;
-        
-        // Only admin can generate reports
+        const { role } = req.user;
         if (role !== 'owner' && !isAdmin(req.user)) {
             return res.json({ success: false, message: "Unauthorized - Admin access required" });
         }
 
-        const { startDate, endDate, status, location } = req.query;
-        
-        // Build query based on filters
-        let query = isAdmin(req.user) ? {} : { owner: req.user._id };
-        
-        // Date filter
-        if (startDate && endDate) {
-            query.createdAt = {
-                $gte: new Date(startDate),
-                $lte: new Date(endDate + 'T23:59:59.999Z')
-            };
-        }
-        
-        // Status filter
-        if (status && status !== 'all') {
-            query.status = status;
-        }
-        
-        // Get all bookings with populated data
-        let bookings = await Booking.find(query)
-            .populate({
-                path: 'outfit',
-                select: 'brand model category pricePerDay location image'
-            })
-            .populate({
-                path: 'user',
-                select: 'username email'
-            })
-            .populate({
-                path: 'owner',
-                select: 'username email'
-            })
-            .sort({ createdAt: -1 });
-
-        // Location filter (after population)
-        if (location && location !== 'all') {
-            bookings = bookings.filter(booking => 
-                booking.outfit && booking.outfit.location === location
-            );
-        }
-
-        // Calculate summary statistics
-        const totalBookings = bookings.length;
-        const totalRevenue = bookings
-            .filter(booking => booking.status === 'confirmed')
-            .reduce((sum, booking) => sum + booking.price, 0);
-        
-        const statusCounts = bookings.reduce((acc, booking) => {
-            acc[booking.status] = (acc[booking.status] || 0) + 1;
-            return acc;
-        }, {});
-
-        const summary = {
-            totalBookings,
-            totalRevenue,
-            statusCounts,
-            reportPeriod: {
-                startDate: startDate || 'All time',
-                endDate: endDate || 'Present'
-            }
-        };
+        const { bookings, summary } = await buildBookingReportData(req);
 
         // Get current user info for the report
         const currentUser = req.user;
@@ -362,9 +320,9 @@ const generateBookingReportPDF = async (req, res) => {
         <body>
             <div class="header">
                 <h1>📊 Booking Report</h1>
-                <p><strong>Generated on:</strong> ${new Date().toLocaleDateString()}</p>
-                <p><strong>Owner:</strong> ${currentUser?.username || 'Owner'}</p>
-                <p><strong>Report Period:</strong> ${summary.reportPeriod.startDate} to ${summary.reportPeriod.endDate}</p>
+                <p><strong>Generated on:</strong> ${escapeHtml(new Date().toLocaleDateString())}</p>
+                <p><strong>Owner:</strong> ${escapeHtml(currentUser?.username || 'Owner')}</p>
+                <p><strong>Report Period:</strong> ${escapeHtml(summary.reportPeriod.startDate)} to ${escapeHtml(summary.reportPeriod.endDate)}</p>
             </div>
 
             <div class="summary">
@@ -404,34 +362,36 @@ const generateBookingReportPDF = async (req, res) => {
                 </thead>
                 <tbody>
                     ${bookings.map(booking => {
-                        const startDate = new Date(booking.reservationDate).toLocaleDateString()
-                        const endDate = new Date(booking.returnDate).toLocaleDateString()
-                        const duration = Math.ceil((new Date(booking.returnDate) - new Date(booking.reservationDate)) / (1000 * 60 * 60 * 24))
+                        const startDate = new Date(booking.reservationDate).toLocaleDateString();
+                        const endDate = new Date(booking.returnDate).toLocaleDateString();
+                        const duration = Math.ceil((new Date(booking.returnDate) - new Date(booking.reservationDate)) / (1000 * 60 * 60 * 24));
+                        const statusClass = ALLOWED_BOOKING_STATUSES.has(booking.status) ? booking.status : 'unknown';
+                        const statusText = escapeHtml(String(booking.status || 'unknown').toUpperCase());
                         
                         return `
                         <tr>
-                            <td>#${booking._id.toString().slice(-6)}</td>
+                            <td>#${escapeHtml(String(booking._id || '').slice(-6))}</td>
                             <td>
                                 <div class="outfit-info">
                                     <div>
-                                        <strong>${booking.outfit?.brand || 'N/A'} - ${booking.outfit?.model || 'N/A'}</strong><br>
-                                        <small>${booking.outfit?.category || 'N/A'} | ${booking.outfit?.location || 'N/A'}</small>
+                                        <strong>${escapeHtml(booking.outfit?.brand || 'N/A')} - ${escapeHtml(booking.outfit?.model || 'N/A')}</strong><br>
+                                        <small>${escapeHtml(booking.outfit?.category || 'N/A')} | ${escapeHtml(booking.outfit?.location || 'N/A')}</small>
                                     </div>
                                 </div>
                             </td>
                             <td>
-                                <strong>${booking.user?.username || 'N/A'}</strong><br>
-                                <small>${booking.user?.email || 'N/A'}</small>
+                                <strong>${escapeHtml(booking.user?.username || 'N/A')}</strong><br>
+                                <small>${escapeHtml(booking.user?.email || 'N/A')}</small>
                             </td>
                             <td>
-                                <strong>Start:</strong> ${startDate}<br>
-                                <strong>End:</strong> ${endDate}
+                                <strong>Start:</strong> ${escapeHtml(startDate)}<br>
+                                <strong>End:</strong> ${escapeHtml(endDate)}
                             </td>
                             <td>${duration} day${duration !== 1 ? 's' : ''}</td>
-                            <td><span class="status ${booking.status}">${booking.status.toUpperCase()}</span></td>
-                            <td><strong>${currency}${booking.price.toFixed(2)}</strong></td>
+                            <td><span class="status ${statusClass}">${statusText}</span></td>
+                            <td><strong>${escapeHtml(currency)}${Number(booking.price || 0).toFixed(2)}</strong></td>
                         </tr>
-                        `
+                        `;
                     }).join('')}
                 </tbody>
             </table>
@@ -444,27 +404,33 @@ const generateBookingReportPDF = async (req, res) => {
         </html>
         `;
 
-        // Launch puppeteer and generate PDF
-        const browser = await puppeteer.launch({
-            headless: true,
-            args: ['--no-sandbox', '--disable-setuid-sandbox']
-        });
-        
+        // Reuse a shared Puppeteer browser instance to avoid per-request launches
+        const browser = await getPdfBrowser();
         const page = await browser.newPage();
-        await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
-        
-        const pdfBuffer = await page.pdf({
-            format: 'A4',
-            printBackground: true,
-            margin: {
-                top: '20px',
-                right: '20px',
-                bottom: '20px',
-                left: '20px'
-            }
-        });
-        
-        await browser.close();
+        let pdfBuffer;
+        try {
+            await page.setJavaScriptEnabled(false);
+            await page.setRequestInterception(true);
+            page.on('request', (intercepted) => {
+                if (intercepted.isNavigationRequest() && intercepted.frame() === page.mainFrame()) {
+                    return intercepted.continue();
+                }
+                return intercepted.abort();
+            });
+            await page.setContent(htmlContent, { waitUntil: 'load' });
+            pdfBuffer = await page.pdf({
+                format: 'A4',
+                printBackground: true,
+                margin: {
+                    top: '20px',
+                    right: '20px',
+                    bottom: '20px',
+                    left: '20px'
+                }
+            });
+        } finally {
+            await page.close().catch(() => {});
+        }
 
         // Set response headers for PDF download
         const filename = `booking-report-${new Date().toISOString().split('T')[0]}.pdf`;

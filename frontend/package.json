@@ -5,53 +5,35 @@
   "dependencies": {
     "@fontsource-variable/syne": "^5.3.0",
     "@radix-ui/react-dialog": "^1.1.14",
-    "@radix-ui/react-select": "^2.2.5",
     "@react-three/drei": "^9.101.0",
     "@react-three/fiber": "^8.15.13",
-    "@testing-library/dom": "^10.4.0",
-    "@testing-library/jest-dom": "^6.6.3",
-    "@testing-library/react": "^16.3.0",
-    "@testing-library/user-event": "^13.5.0",
     "axios": "^1.10.0",
     "chart.js": "^4.5.0",
-    "clsx": "^2.1.1",
     "framer-motion": "^14.14.0",
-    "html2canvas": "^1.4.1",
-    "jspdf": "^3.0.3",
-    "jspdf-autotable": "^5.0.2",
     "lucide-react": "^0.539.0",
     "react": "^18.2.0",
     "react-chartjs-2": "^5.3.0",
     "react-dom": "^18.2.0",
-    "react-hot-toast": "^2.6.0",
-    "react-router-dom": "^6.30.1",
-    "react-scripts": "5.0.1",
-    "react-to-print": "^3.1.0",
+    "react-router-dom": "^7.18.7",
     "socket.io-client": "^4.8.4",
-    "tailwind-merge": "^3.3.1",
-    "three": "^0.153.0",
-    "web-vitals": "^2.1.4"
+    "three": "^0.160.0"
   },
   "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.3.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "jsdom": "^25.0.1",
     "postcss": "^8.5.6",
-    "react-app-rewired": "^2.2.1",
-    "tailwindcss": "^3.4.17"
+    "tailwindcss": "^3.4.17",
+    "vite": "^6.4.6",
+    "vitest": "^5.1.2"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test",
-    "eject": "react-scripts eject"
-  },
-  "eslintConfig": {
-    "extends": [
-      "react-app",
-      "react-app/jest"
-    ],
-    "parserOptions": {
-      "ecmaVersion": 2020,
-      "sourceType": "module"
-    }
+    "start": "vite",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "browserslist": {
     "production": [
@@ -64,5 +46,8 @@
       "last 1 firefox version",
       "last 1 safari version"
     ]
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true
   }
 }

@@ -7,7 +7,10 @@ exports.getAll = async (req, res) => {
     const { status = 'active', q, category, brand, material, color, size, minPrice, maxPrice } = req.query;
     const query = {};
     query.status = isAdmin(req.user) ? status : 'active';
-    if (q) query.name = { $regex: q, $options: 'i' };
+    if (typeof q === 'string' && q.trim()) {
+      const safeQ = q.trim().slice(0, 200).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      query.name = { $regex: safeQ, $options: 'i' };
+    }
     if (category) query.category = category;
     if (brand) query.brand = brand;
     if (material) query.material = material;
@@ -18,7 +21,7 @@ exports.getAll = async (req, res) => {
       if (minPrice) query.price.$gte = Number(minPrice);
       if (maxPrice) query.price.$lte = Number(maxPrice);
     }
-    const items = await ClothingItem.find(query).sort({ createdAt: -1 });
+    const items = await ClothingItem.find(query).sort({ createdAt: -1 }).lean();
     return res.status(200).json(items);
   } catch (err) {
     console.error('Error fetching clothing items:', err);
@@ -34,7 +37,7 @@ exports.report = async (req, res) => {
       return res.status(400).json({ message: 'ids array is required' });
     }
 
-    const items = await ClothingItem.find({ _id: { $in: ids } });
+    const items = await ClothingItem.find({ _id: { $in: ids } }).lean();
     const data = items.map((it) => {
       const reviews = Array.isArray(it.reviews) ? it.reviews : [];
       const totalReviews = reviews.length;
@@ -233,7 +236,7 @@ exports.remove = async (req, res) => {
 
 exports.addReview = async (req, res) => {
   try {
-    const { rating, comment, username, userId } = req.body;
+    const { rating, comment } = req.body;
     if (!rating) return res.status(400).json({ message: 'Rating is required' });
     const item = await ClothingItem.findById(req.params.id);
     if (!item) return res.status(404).json({ message: 'Item not found' });

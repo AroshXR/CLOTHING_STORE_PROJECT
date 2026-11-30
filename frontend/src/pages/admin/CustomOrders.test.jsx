@@ -6,9 +6,9 @@ import CustomOrders from './CustomOrders';
 import CustomOrderDetail from './CustomOrderDetail';
 import { useAuth } from '../../AuthGuard/authGuard';
 
-jest.mock('axios', () => ({ get: jest.fn(), patch: jest.fn() }));
-jest.mock('../../AuthGuard/authGuard', () => ({ useAuth: jest.fn() }));
-jest.mock('../../config/api', () => ({ API_BASE_URL: 'http://api.test', mediaUrl: value => value }));
+vi.mock('axios', () => ({ __esModule: true, default: { get: vi.fn(), patch: vi.fn() } }));
+vi.mock('../../AuthGuard/authGuard', () => ({ useAuth: vi.fn() }));
+vi.mock('../../config/api', () => ({ API_BASE_URL: 'http://api.test', mediaUrl: value => value }));
 
 const getToken = () => 'test-session';
 const order = { _id: 'order-1', status: 'pending', customerId: { username: 'Customer', email: 'customer@example.test' }, config: { clothingType: 'tshirt', size: 'M', color: 'White', quantity: 1 }, price: 25 };
@@ -19,7 +19,7 @@ function show(path = '/admin/custom-orders') {
   </Routes></MemoryRouter>);
 }
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   useAuth.mockReturnValue({ getToken });
   axios.get.mockReset(); axios.patch.mockReset();
   axios.get.mockResolvedValue({ data: { data: [order] } });

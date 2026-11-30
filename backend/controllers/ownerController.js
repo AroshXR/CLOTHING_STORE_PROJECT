@@ -1,21 +1,9 @@
 const { isAdmin } = require('../middleware/auth');
 const User = require("../models/User");
 const fs = require("fs");  // Replaced import with require
-const imagekit = require("../configs/imageKit");  // Replaced import with require
+const imagekit = require("../config/imageKit");
 const Outfit = require("../models/Outfit");
 const Booking = require("../models/Booking");
-
-// API to change Role of the User
-const changeRoleToOwner = async (req, res) => {
-    try {
-        const { _id } = req.user;
-        await User.findByIdAndUpdate(_id, { role: "owner" });
-        res.json({ success: true, message: "Now You can List Outfits" });
-    } catch (error) {
-        console.log(error.message);
-        res.json({ success: false, message: error.message });
-    }
-};
 
 // API to List Outfit
 const addOutfit = async (req, res) => {
@@ -34,7 +22,7 @@ const addOutfit = async (req, res) => {
             return res.json({ success: false, message: "Main image is required" });
         }
 
-        const mainFileBuffer = fs.readFileSync(mainImageFile.path);
+        const mainFileBuffer = await fs.promises.readFile(mainImageFile.path);
         const mainResponse = await imagekit.upload({
             file: mainFileBuffer,
             fileName: mainImageFile.originalname,
@@ -50,20 +38,16 @@ const addOutfit = async (req, res) => {
             ]
         });
 
-        // Upload additional images (optional, max 3)
-        const additionalImages = [];
-        const additionalFiles = files.additionalImages || [];
-        
-        for (let i = 0; i < Math.min(additionalFiles.length, 3); i++) {
-            const file = additionalFiles[i];
-            const fileBuffer = fs.readFileSync(file.path);
+        // Upload additional images (optional, max 3) in parallel
+        const additionalFiles = (files.additionalImages || []).slice(0, 3);
+        const additionalImages = await Promise.all(additionalFiles.map(async (file) => {
+            const fileBuffer = await fs.promises.readFile(file.path);
             const response = await imagekit.upload({
                 file: fileBuffer,
                 fileName: file.originalname,
                 folder: '/outfits'
             });
-
-            const optimizedImageUrl = imagekit.url({
+            return imagekit.url({
                 path: response.filePath,
                 transformation: [
                     { width: '1280' },
@@ -71,8 +55,7 @@ const addOutfit = async (req, res) => {
                     { format: 'webp' }
                 ]
             });
-            additionalImages.push(optimizedImageUrl);
-        }
+        }));
 
         await Outfit.create({ 
             ...outfit, 
@@ -86,6 +69,9 @@ const addOutfit = async (req, res) => {
     } catch (error) {
         console.log(error.message);
         res.json({ success: false, message: error.message });
+    } finally {
+        const tempFiles = [req.files?.mainImage?.[0], ...(req.files?.additionalImages || [])].filter(Boolean);
+        await Promise.allSettled(tempFiles.map(file => fs.promises.unlink(file.path)));
     }
 };
 
@@ -93,8 +79,8 @@ const addOutfit = async (req, res) => {
 //API to list owner Outfits
 const getOwnerOutfits = async (req, res) => {
     try {
-        const { _id } = req.user;
-        const outfits = await Outfit.find({ owner: _id, archivedAt: null });
+        const query = isAdmin(req.user) ? { archivedAt: null } : { owner: req.user._id, archivedAt: null };
+        const outfits = await Outfit.find(query).lean();
         res.json({ success: true, outfits });
     } catch (error) {
         console.log(error.message);
@@ -116,29 +102,32 @@ const getAllOutfits = async (req, res) => {
             if (minPrice) query.pricePerDay.$gte = Number(minPrice);
             if (maxPrice) query.pricePerDay.$lte = Number(maxPrice);
         }
-        if (search) {
+        if (typeof search === 'string' && search.trim()) {
+            const safeSearch = search.trim().slice(0, 200).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             query.$or = [
-                { brand: { $regex: search, $options: 'i' } },
-                { model: { $regex: search, $options: 'i' } },
-                { description: { $regex: search, $options: 'i' } }
+                { brand: { $regex: safeSearch, $options: 'i' } },
+                { model: { $regex: safeSearch, $options: 'i' } },
+                { description: { $regex: safeSearch, $options: 'i' } }
             ];
         }
         
         // Get all outfits matching the query
-        let outfits = await Outfit.find(query).populate('owner', 'username email');
+        let outfits = await Outfit.find(query).populate('owner', 'username email').lean();
         
-        // Filter out outfits with pending or confirmed bookings
-        const availableOutfits = [];
-        
-        for (const outfit of outfits) {
-            const activeBookings = await Booking.find({
-                outfit: outfit._id,
-                status: { $in: ['pending', 'confirmed'] }
-            });
-            
-            // Only include outfit if no pending or confirmed bookings exist
-            if (activeBookings.length === 0) {
-                availableOutfits.push(outfit);
+        // Only exclude outfits with overlapping bookings when a date range is requested
+        const { reservationDate, returnDate } = req.query;
+        let availableOutfits = outfits;
+        if (typeof reservationDate === 'string' && typeof returnDate === 'string' && reservationDate && returnDate && outfits.length) {
+            const start = new Date(reservationDate);
+            const end = new Date(returnDate);
+            if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) {
+                const bookedIds = new Set((await Booking.distinct('outfit', {
+                    outfit: { $in: outfits.map(o => o._id) },
+                    status: { $in: ['pending', 'confirmed'] },
+                    reservationDate: { $lte: end },
+                    returnDate: { $gte: start }
+                })).map(String));
+                availableOutfits = outfits.filter(outfit => !bookedIds.has(String(outfit._id)));
             }
         }
         
@@ -155,10 +144,13 @@ const toggleOutfitAvailability = async (req, res) => {
         const { _id } = req.user;
         const { outfitId } = req.body;
         const outfit = await Outfit.findById(outfitId);
+        if (!outfit) {
+            return res.json({ success: false, message: "Outfit not found" });
+        }
 
-        // Checking if the outfit belongs to the user
-        if (outfit.owner.toString() !== _id.toString()) {
-            return res.json({ success: false, message: "Unauthorized" });
+        // Checking if the outfit belongs to the user or caller is an admin
+        if (!isAdmin(req.user) && String(outfit.owner || '') !== String(_id)) {
+            return res.status(403).json({ success: false, message: "Unauthorized" });
         }
         outfit.isAvailable = !outfit.isAvailable;
         await outfit.save();
@@ -200,22 +192,38 @@ const getDashboardData = async (req, res) => {
             bookingQuery = { owner: _id };
         }
         
-        const outfits = await Outfit.find(outfitQuery)
-        const bookings = await Booking.find(bookingQuery).populate('outfit').populate('user', 'username email').sort({createdAt: -1}) ;
+        const [totalOutfits, bookingStats, pendingBookings] = await Promise.all([
+            Outfit.countDocuments(outfitQuery),
+            Booking.aggregate([
+                { $match: bookingQuery },
+                {
+                    $group: {
+                        _id: '$status',
+                        count: { $sum: 1 },
+                        revenue: { $sum: { $cond: [{ $eq: ['$status', 'confirmed'] }, '$price', 0] } }
+                    }
+                }
+            ]),
+            Booking.find({ ...bookingQuery, status: "pending" })
+                .populate('outfit')
+                .populate('user', 'username email')
+                .sort({ createdAt: -1 })
+                .limit(3)
+                .lean()
+        ]);
 
-        const pendingBookings = await Booking.find({ ...bookingQuery, status: "pending" }).populate('outfit').populate('user', 'username email').sort({ createdAt: -1 });
-        const confirmedBookings = await Booking.find({ ...bookingQuery, status: "confirmed" }).sort({ createdAt: -1 });
-        const cancelledBookings = await Booking.find({ ...bookingQuery, status: "cancelled" }).sort({ createdAt: -1 });
-
-        // Calculate monthlyRevenue from bookings where status is confirmed
-        const monthlyRevenue = confirmedBookings.reduce((acc, booking) => acc + booking.price, 0);
+        const statusMap = new Map(bookingStats.map(s => [s._id, s]));
+        const totalBookings = bookingStats.reduce((sum, s) => sum + s.count, 0);
+        const confirmedBookings = statusMap.get('confirmed')?.count || 0;
+        const cancelledBookings = statusMap.get('cancelled')?.count || 0;
+        const monthlyRevenue = statusMap.get('confirmed')?.revenue || 0;
 
         const dashboardData = {
-            totalOutfits: outfits.length,
-            totalBookings: bookings.length,
-            pendingBookings: pendingBookings.slice(0,3),
-            confirmedBookings: confirmedBookings.length,
-            cancelledBookings: cancelledBookings.length,
+            totalOutfits,
+            totalBookings,
+            pendingBookings,
+            confirmedBookings,
+            cancelledBookings,
             monthlyRevenue
         }
 
@@ -236,7 +244,7 @@ const updateUserImage = async (req, res) => {
         const imageFile = req.file;
 
         // Upload Imagekit
-        const fileBuffer = fs.readFileSync(imageFile.path);
+        const fileBuffer = await fs.promises.readFile(imageFile.path);
         const response = await imagekit.upload({
             file: fileBuffer,
             fileName: imageFile.originalname,
@@ -261,6 +269,8 @@ const updateUserImage = async (req, res) => {
     } catch (error) {
         console.log(error.message);
         res.json({ success: false, message: error.message });
+    } finally {
+        if (req.file?.path) fs.promises.unlink(req.file.path).catch(() => {});
     }
 };
 
@@ -270,7 +280,8 @@ const getOutfitById = async (req, res) => {
         const { outfitId } = req.params;
         const { _id } = req.user;
 
-        const outfit = await Outfit.findOne({ _id: outfitId, owner: _id });
+        const filter = isAdmin(req.user) ? { _id: outfitId } : { _id: outfitId, owner: _id };
+        const outfit = await Outfit.findOne(filter);
         
         if (!outfit) {
             return res.json({ success: false, message: "Outfit not found or you don't have permission to edit it" });
@@ -297,8 +308,8 @@ const updateOutfit = async (req, res) => {
         }
         const files = req.files;
 
-        // Verify outfit belongs to the user
-        const existingOutfit = await Outfit.findOne({ _id: outfitId, owner: _id });
+        // Verify outfit belongs to the user or caller is admin
+        const existingOutfit = await Outfit.findOne(isAdmin(req.user) ? { _id: outfitId } : { _id: outfitId, owner: _id });
         if (!existingOutfit) {
             return res.json({ success: false, message: "Outfit not found or you don't have permission to edit it" });
         }
@@ -310,7 +321,7 @@ const updateOutfit = async (req, res) => {
         // Update main image if provided
         if (files && files.mainImage) {
             const mainImageFile = files.mainImage[0];
-            const fileBuffer = fs.readFileSync(mainImageFile.path);
+            const fileBuffer = await fs.promises.readFile(mainImageFile.path);
             const mainImageUpload = await imagekit.upload({
                 file: fileBuffer,
                 fileName: `outfit_${Date.now()}_main.${mainImageFile.originalname.split('.').pop()}`,
@@ -319,19 +330,17 @@ const updateOutfit = async (req, res) => {
             imageUrl = mainImageUpload.url;
         }
 
-        // Update additional images if provided
+        // Update additional images if provided (parallel upload)
         if (files && files.additionalImages) {
-            const additionalImageUploads = [];
-            for (const file of files.additionalImages) {
-                const fileBuffer = fs.readFileSync(file.path);
+            additionalImages = await Promise.all(files.additionalImages.map(async (file, index) => {
+                const fileBuffer = await fs.promises.readFile(file.path);
                 const upload = await imagekit.upload({
                     file: fileBuffer,
-                    fileName: `outfit_${Date.now()}_additional.${file.originalname.split('.').pop()}`,
+                    fileName: `outfit_${Date.now()}_${index}_additional.${file.originalname.split('.').pop()}`,
                     folder: '/outfits'
                 });
-                additionalImageUploads.push(upload.url);
-            }
-            additionalImages = additionalImageUploads;
+                return upload.url;
+            }));
         }
 
         // Update outfit in database
@@ -349,12 +358,14 @@ const updateOutfit = async (req, res) => {
     } catch (error) {
         console.log(error.message);
         res.json({ success: false, message: error.message });
+    } finally {
+        const tempFiles = [req.files?.mainImage?.[0], ...(req.files?.additionalImages || [])].filter(Boolean);
+        await Promise.allSettled(tempFiles.map(file => fs.promises.unlink(file.path)));
     }
 };
 
 // Exporting functions using CommonJS
 module.exports = {
-    changeRoleToOwner,
     addOutfit,
     getOwnerOutfits,
     getAllOutfits,

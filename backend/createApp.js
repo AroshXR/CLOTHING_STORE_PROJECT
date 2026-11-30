@@ -2,7 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
-const { protect, adminOnly, isAdmin } = require('./middleware/auth');
+const { protect, isAdmin } = require('./middleware/auth');
 
 module.exports = function createApp() {
   const app = express();
@@ -19,11 +19,16 @@ module.exports = function createApp() {
     const Applicant = require('./models/ApplicantModel');
     if (path.basename(req.params.filename) !== req.params.filename) return res.sendStatus(400);
     const query = { 'resume.filename': req.params.filename };
-    if (!isAdmin(req.user)) query.gmail = req.user.email.toLowerCase();
+    if (!isAdmin(req.user)) {
+      query.$or = [
+        { userId: req.user._id },
+        { userId: { $exists: false }, gmail: req.user.email.toLowerCase() }
+      ];
+    }
     const application = await Applicant.findOne(query);
     if (!application) return res.sendStatus(404);
     const file = path.join(__dirname, 'uploads', 'resumes', application.resume.filename);
-    if (!fs.existsSync(file)) return res.sendStatus(404);
+    try { await fs.promises.access(file); } catch { return res.sendStatus(404); }
     res.download(file, application.resume.originalName || 'resume');
   });
   app.use('/uploads/resumes', (_req, res) => res.sendStatus(404));
@@ -43,15 +48,6 @@ module.exports = function createApp() {
   const auth = require('./controllers/AuthController');
   app.post('/register', auth.register);
   app.post('/login', auth.login);
-  app.get('/test', (_req, res) => res.json({ status: 'ok', message: 'Backend server is running' }));
-  app.get('/debug/orders', protect, adminOnly, async (_req, res) => {
-    const Order = require('./models/OrderModel');
-    res.json({ status: 'ok', data: await Order.find().sort({ CreatedAt: -1 }).limit(10) });
-  });
-  app.get('/test-email', protect, adminOnly, async (_req, res) => {
-    const result = await require('./utils/email').testEmailConfiguration();
-    res.json({ status: result.success ? 'ok' : 'error', message: result.message });
-  });
   app.use((_req, res) => res.status(404).json({ status: 'error', message: 'Route not found' }));
   app.use((error, _req, res, _next) => {
     const statusCode = error.statusCode || (['ValidationError', 'CastError', 'MulterError'].includes(error.name) ? 400 : error.code === 11000 ? 409 : 500);

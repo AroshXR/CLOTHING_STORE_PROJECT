@@ -81,9 +81,10 @@ export default function SupplierManagement() {
     if (!data.phone || !data.phone.trim()) {
       errors.phone = "Phone number is required"
     } else {
-      const phoneRegex = /^[\+]?[0-9\s\-\(\)]{10,10}$/
-      if (!phoneRegex.test(data.phone.trim())) {
-        errors.phone = "Please enter a valid phone number (10 digits, may include )"
+      const digits = data.phone.trim().replace(/\D/g, "")
+      const phoneRegex = /^[\+]?[0-9\s\-\(\)]{10,20}$/
+      if (!phoneRegex.test(data.phone.trim()) || digits.length < 10 || digits.length > 15) {
+        errors.phone = "Please enter a valid phone number (10-15 digits)"
       }
     }
 
@@ -354,13 +355,6 @@ export default function SupplierManagement() {
     const loadData = async () => {
       setLoading(true)
       try {
-        // Test backend connection first
-        const testResponse = await fetch(`${API_ORIGIN}/test`)
-        if (!testResponse.ok) {
-          throw new Error('Backend server is not responding')
-        }
-        console.log('Backend connection test successful')
-
         await Promise.all([fetchSuppliers(), fetchOrders()])
       } catch (error) {
         console.error('Error loading data:', error)
@@ -566,19 +560,19 @@ export default function SupplierManagement() {
           console.log('Supplier created successfully:', newSupplier)
         }
       } else if (modalType === "order") {
+        const supplier = suppliers.find((s) => s._id === formData.supplierId)
+        const formattedItems = formatItemsForBackend(orderItems)
+        const calculatedTotal = calculateTotalFromItems(orderItems)
+        const orderData = {
+          ...formData,
+          supplierId: formData.supplierId,
+          supplierName: supplier ? supplier.name : (formData.supplierName || ""),
+          total: calculatedTotal > 0 ? calculatedTotal : (Number(formData.total) || 0),
+          items: formattedItems || formData.items || "",
+        }
         if (editingItem) {
-          await updateOrder(editingItem._id, formData)
+          await updateOrder(editingItem._id, orderData)
         } else {
-          const supplier = suppliers.find((s) => s._id === formData.supplierId)
-          const formattedItems = formatItemsForBackend(orderItems)
-          const calculatedTotal = calculateTotalFromItems(orderItems)
-          const orderData = {
-            ...formData,
-            supplierId: formData.supplierId,
-            supplierName: supplier ? supplier.name : "",
-            total: calculatedTotal,
-            items: formattedItems,
-          }
           await createOrder(orderData)
         }
       }
@@ -1364,20 +1358,20 @@ For questions about this report, contact: ${branding.contactEmail || "Contact th
         <div class="header">
             <h1>${escapeHtml(branding.name)}</h1>
             <h2>Supplier Management System</h2>
-            <h3>${reportFilters.reportType.toUpperCase()} REPORT</h3>
+            <h3>${escapeHtml(String(reportFilters.reportType || '').toUpperCase())} REPORT</h3>
         </div>
         
         <div class="report-info">
-            <p><strong>Generated:</strong> ${new Date().toLocaleDateString()} at ${new Date().toLocaleTimeString()}</p>
-            <p><strong>Report Period:</strong> ${reportFilters.dateFrom || "All time"} to ${reportFilters.dateTo || "Present"}</p>
+            <p><strong>Generated:</strong> ${escapeHtml(new Date().toLocaleDateString())} at ${escapeHtml(new Date().toLocaleTimeString())}</p>
+            <p><strong>Report Period:</strong> ${escapeHtml(reportFilters.dateFrom || "All time")} to ${escapeHtml(reportFilters.dateTo || "Present")}</p>
             <p><strong>Filters Applied:</strong></p>
             <ul>
-                <li>Supplier: ${reportFilters.supplierFilter === "all" ? "All Suppliers" : suppliers.find(s => s._id === reportFilters.supplierFilter)?.name || "Unknown"}</li>
-                <li>Status: ${reportFilters.statusFilter === "all" ? "All Statuses" : reportFilters.statusFilter}</li>
+                <li>Supplier: ${escapeHtml(reportFilters.supplierFilter === "all" ? "All Suppliers" : suppliers.find(s => s._id === reportFilters.supplierFilter)?.name || "Unknown")}</li>
+                <li>Status: ${escapeHtml(reportFilters.statusFilter === "all" ? "All Statuses" : reportFilters.statusFilter)}</li>
             </ul>
         </div>
         
-        <div class="report-content">${reportContent}</div>
+        <div class="report-content">${escapeHtml(reportContent)}</div>
         
         <div class="footer">
             <p><strong>Report Summary:</strong></p>
@@ -1406,13 +1400,20 @@ For questions about this report, contact: ${branding.contactEmail || "Contact th
 
     // Create a new window for printing
     const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      alert('Please allow pop-ups to print or save the report.');
+      return;
+    }
+    printWindow.opener = null;
+    const allowedSupplierStatuses = new Set(['active', 'inactive']);
+    const allowedOrderStatuses = new Set(['pending', 'completed', 'cancelled']);
     
     // Get the current report data
     const reportData = `
         <!DOCTYPE html>
         <html>
         <head>
-            <title>${escapeHtml(branding.name)} - ${reportFilters.reportType.toUpperCase()} Report</title>
+            <title>${escapeHtml(branding.name)} - ${escapeHtml(String(reportFilters.reportType || '').toUpperCase())} Report</title>
             <style>
                 body { 
                     font-family: Arial, sans-serif; 
@@ -1508,16 +1509,16 @@ For questions about this report, contact: ${branding.contactEmail || "Contact th
             <div class="header">
                 <h1>${escapeHtml(branding.name)}</h1>
                 <h2>Supplier Management System</h2>
-                <h3>${reportFilters.reportType.toUpperCase()} REPORT</h3>
+                <h3>${escapeHtml(String(reportFilters.reportType || '').toUpperCase())} REPORT</h3>
             </div>
             
             <div class="report-info">
-                <p><strong>Generated:</strong> ${new Date().toLocaleDateString()} at ${new Date().toLocaleTimeString()}</p>
-                <p><strong>Report Period:</strong> ${reportFilters.dateFrom || "All time"} to ${reportFilters.dateTo || "Present"}</p>
+                <p><strong>Generated:</strong> ${escapeHtml(new Date().toLocaleDateString())} at ${escapeHtml(new Date().toLocaleTimeString())}</p>
+                <p><strong>Report Period:</strong> ${escapeHtml(reportFilters.dateFrom || "All time")} to ${escapeHtml(reportFilters.dateTo || "Present")}</p>
                 <p><strong>Filters Applied:</strong></p>
                 <ul>
-                    <li>Supplier: ${reportFilters.supplierFilter === "all" ? "All Suppliers" : suppliers.find(s => s._id === reportFilters.supplierFilter)?.name || "Unknown"}</li>
-                    <li>Status: ${reportFilters.statusFilter === "all" ? "All Statuses" : reportFilters.statusFilter}</li>
+                    <li>Supplier: ${escapeHtml(reportFilters.supplierFilter === "all" ? "All Suppliers" : suppliers.find(s => s._id === reportFilters.supplierFilter)?.name || "Unknown")}</li>
+                    <li>Status: ${escapeHtml(reportFilters.statusFilter === "all" ? "All Statuses" : reportFilters.statusFilter)}</li>
                 </ul>
             </div>
             
@@ -1575,17 +1576,21 @@ For questions about this report, contact: ${branding.contactEmail || "Contact th
                         </tr>
                     </thead>
                     <tbody>
-                        ${suppliers.map(s => `
+                        ${suppliers.map(s => {
+                            const rawStatus = String(s.status || 'unknown').toLowerCase();
+                            const statusClass = allowedSupplierStatuses.has(rawStatus) ? rawStatus : 'unknown';
+                            return `
                             <tr>
-                                <td>${s.name}</td>
-                                <td>${s.contact}</td>
-                                <td>${s.email}</td>
-                                <td>${s.phone}</td>
-                                <td class="status-${s.status}">${s.status.toUpperCase()}</td>
-                                <td>${s.totalOrders || 0}</td>
-                                <td>${s.lastOrder || "N/A"}</td>
+                                <td>${escapeHtml(s.name)}</td>
+                                <td>${escapeHtml(s.contact)}</td>
+                                <td>${escapeHtml(s.email)}</td>
+                                <td>${escapeHtml(s.phone)}</td>
+                                <td class="status-${statusClass}">${escapeHtml(rawStatus.toUpperCase())}</td>
+                                <td>${escapeHtml(s.totalOrders || 0)}</td>
+                                <td>${escapeHtml(s.lastOrder || "N/A")}</td>
                             </tr>
-                        `).join('')}
+                        `;
+                        }).join('')}
                     </tbody>
                 </table>
             </div>
@@ -1607,23 +1612,27 @@ For questions about this report, contact: ${branding.contactEmail || "Contact th
                         </tr>
                     </thead>
                     <tbody>
-                        ${orders.map(o => `
+                        ${orders.map(o => {
+                            const rawStatus = String(o.status || 'unknown').toLowerCase();
+                            const statusClass = allowedOrderStatuses.has(rawStatus) ? rawStatus : 'unknown';
+                            return `
                             <tr>
-                                <td>${o._id}</td>
-                                <td>${o.supplierName}</td>
-                                <td>${o.orderDate}</td>
-                                <td>${o.deliveryDate}</td>
-                                <td class="status-${o.status}">${o.status.toUpperCase()}</td>
-                                <td>$${o.total.toFixed(2)}</td>
-                                <td>${o.items || "N/A"}</td>
+                                <td>${escapeHtml(o._id)}</td>
+                                <td>${escapeHtml(o.supplierName)}</td>
+                                <td>${escapeHtml(o.orderDate)}</td>
+                                <td>${escapeHtml(o.deliveryDate)}</td>
+                                <td class="status-${statusClass}">${escapeHtml(rawStatus.toUpperCase())}</td>
+                                <td>$${Number(o.total || 0).toFixed(2)}</td>
+                                <td>${escapeHtml(o.items || "N/A")}</td>
                             </tr>
-                        `).join('')}
+                        `;
+                        }).join('')}
                     </tbody>
                 </table>
             </div>
             ` : ''}
             
-            <div class="report-content">${reportContent}</div>
+            <div class="report-content">${escapeHtml(reportContent)}</div>
             
             <div class="footer">
                 <p><strong>Report Summary:</strong></p>

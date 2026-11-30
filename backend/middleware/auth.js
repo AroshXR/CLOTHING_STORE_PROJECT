@@ -9,7 +9,7 @@ const protect = async (req, res, next) => {
   try {
     const decoded = jwt.verify(match[1], process.env.JWT_SECRET, { algorithms: ['HS256'] });
     if (typeof decoded.id !== 'string' || !/^[a-f\d]{24}$/i.test(decoded.id)) throw new Error('Invalid subject');
-    const user = await User.findById(decoded.id).select('-password');
+    const user = await User.findById(decoded.id).select('-password').lean();
     if (!user) return res.status(401).json({ status: 'error', message: 'Account not found' });
     if (!User.schema.path('type').enumValues.includes(user.type)) return res.status(401).json({ status: 'error', message: 'This account type is no longer supported' });
     req.user = user;
@@ -31,8 +31,12 @@ const applicantAccess = async (req, res, next) => {
   if (isAdmin(req.user)) return next();
   const Applicant = require('../models/ApplicantModel');
   if (!/^[a-f\d]{24}$/i.test(req.params.id || '')) return res.status(400).json({ message: 'Invalid application ID' });
-  const application = await Applicant.findById(req.params.id).select('gmail');
-  if (!application || application.gmail.toLowerCase() !== req.user.email.toLowerCase()) return res.status(404).json({ message: 'Application not found' });
+  const application = await Applicant.findById(req.params.id).select('userId gmail');
+  if (!application) return res.status(404).json({ message: 'Application not found' });
+  const owned = application.userId
+    ? String(application.userId) === String(req.user._id)
+    : application.gmail.toLowerCase() === req.user.email.toLowerCase();
+  if (!owned) return res.status(404).json({ message: 'Application not found' });
   next();
 };
 const optionalAuth = (req, res, next) => req.headers.authorization ? protect(req, res, next) : next();

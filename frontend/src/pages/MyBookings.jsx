@@ -2,6 +2,7 @@ import { API_BASE_URL as API_ORIGIN } from '../config/api';
 import MediaImage from '../Components/MediaImage';
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Phone } from 'lucide-react'
 import { assets } from '../assets/assets'
 import Title from '../Components/pasindu/Title'
 
@@ -15,7 +16,7 @@ const MyBookings = () => {
   const [bookings, setBookings] = useState([])  
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const currency = process.env.REACT_APP_CURRENCY
+  const currency = process.env.REACT_APP_CURRENCY || 'LKR'
   const navigate = useNavigate()
   const { isAuthenticated, getToken, currentUser } = useAuth()
 
@@ -58,23 +59,15 @@ const MyBookings = () => {
 
   // Refresh data when page becomes visible
   useEffect(() => {
-    const handleFocus = () => {
-      if (isAuthenticated()) {
-        fetchMyBookings()
-      }
-    }
-
     const handleVisibilityChange = () => {
       if (!document.hidden && isAuthenticated()) {
         fetchMyBookings()
       }
     }
 
-    window.addEventListener('focus', handleFocus)
     document.addEventListener('visibilitychange', handleVisibilityChange)
-    
+
     return () => {
-      window.removeEventListener('focus', handleFocus)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
   }, [isAuthenticated])
@@ -122,11 +115,11 @@ const MyBookings = () => {
             {/* Outfit Image + Info */}
             <div className='md:col-span-1'>
               <div className='rounded-md overflow-hidden mb-3'>
-                <MediaImage src={booking.outfit.image} alt="" className='w-60 h-60 aspect-video object-cover object-top'  />
+                <MediaImage src={booking.outfit?.image} alt={booking.outfit?.brand || 'Outfit'} className='w-60 h-60 aspect-video object-cover object-top'  />
               </div>
 
-              <p className='text-lg font-medium mt-2'>{booking.outfit.brand} {booking.outfit.model} </p>
-              <p className='text-gray-500'>{booking.outfit.category} • {booking.outfit.location} </p>
+              <p className='text-lg font-medium mt-2'>{booking.outfit ? `${booking.outfit.brand} ${booking.outfit.model}` : 'Unavailable outfit'} </p>
+              <p className='text-gray-500'>{booking.outfit?.category || 'N/A'} • {booking.outfit?.location || 'N/A'} </p>
             </div>
 
             {/* Booking Info */}
@@ -146,7 +139,7 @@ const MyBookings = () => {
                 <MediaImage src={assets.calendar_icon_colored} alt="" className='w-4 h-4 mt-1' />
                 <div>
                   <p className='text-gray-500'>Rental Period</p>
-                  <p>{booking.reservationDate.split('T')[0]} To {booking.returnDate.split('T')[0]} </p>
+                  <p>{String(booking.reservationDate || '').split('T')[0]} To {String(booking.returnDate || '').split('T')[0]} </p>
                 </div>
               </div>
 
@@ -154,13 +147,13 @@ const MyBookings = () => {
                 <MediaImage src={assets.location_icon} alt="" className='w-4 h-4 mt-1' />
                 <div>
                   <p className='text-red-500'>Pickup Location</p>
-                  <p>{booking.outfit.location} </p> 
+                  <p>{booking.outfit?.location || 'Unavailable'} </p> 
                 </div>
               </div>
 
               {/* Contact Information */}
               <div className='flex items-start gap-2 mt-3'>
-                <MediaImage src={assets.phone_icon || assets.location_icon} alt="" className='w-4 h-4 mt-1' />
+                <Phone className='w-4 h-4 mt-1 text-gray-500 shrink-0' aria-hidden="true" />
                 <div>
                   <p className='text-gray-500'>Contact</p>
                   <p className='text-sm'>{booking.phone}</p>
@@ -174,7 +167,7 @@ const MyBookings = () => {
               <div className='text-sm text-gray-500 text-right'>
                 <p>Total Price</p>
                 <p className='text-2xl font-semibold text-primary'>{currency || '$'}{booking.collectionAmount ?? booking.price}</p>
-                <p>Booked On {booking.createdAt.split('T')[0]} </p>
+                <p>Booked On {String(booking.createdAt || '').split('T')[0]} </p>
               </div>
               
               {/* Action Buttons */}

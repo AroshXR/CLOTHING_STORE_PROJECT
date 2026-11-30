@@ -58,11 +58,15 @@ const AdminOutlet = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
+      const splitList = (val) => String(val || '').split(',').map(v => v.trim()).filter(Boolean);
+      const { color, size, ...rest } = formData;
       const itemData = {
-        ...formData,
+        ...rest,
         price: parseFloat(formData.price),
-        stock: parseInt(formData.stock),
-        tags: formData.tags.split(',').map(tag => tag.trim()).filter(tag => tag)
+        stock: parseInt(formData.stock, 10),
+        colors: splitList(color),
+        sizes: splitList(size),
+        tags: splitList(formData.tags)
       };
 
       if (editingItem) {
@@ -90,24 +94,25 @@ const AdminOutlet = () => {
       fetchClothingItems();
     } catch (error) {
       console.error('Error saving clothing item:', error);
+      alert(error?.response?.data?.message || 'Error saving clothing item');
     }
   };
 
   const handleEdit = (item) => {
     setEditingItem(item);
     setFormData({
-      name: item.name,
-      description: item.description,
-      price: item.price.toString(),
-      category: item.category,
-      brand: item.brand,
-      material: item.material,
-      color: item.color,
-      size: item.size,
-      stock: item.stock.toString(),
-      imageUrl: item.imageUrl,
-      tags: item.tags?.join(', ') || '',
-      status: item.status
+      name: item.name || '',
+      description: item.description || '',
+      price: item.price != null ? item.price.toString() : '',
+      category: item.category || '',
+      brand: item.brand || '',
+      material: item.material || '',
+      color: Array.isArray(item.colors) ? item.colors.join(', ') : (item.color || ''),
+      size: Array.isArray(item.sizes) ? item.sizes.join(', ') : (item.size || ''),
+      stock: item.stock != null ? item.stock.toString() : '',
+      imageUrl: item.imageUrl || '',
+      tags: Array.isArray(item.tags) ? item.tags.join(', ') : '',
+      status: ['active', 'archived', 'draft'].includes(item.status) ? item.status : 'active'
     });
     setShowAddForm(true);
   };
@@ -297,8 +302,8 @@ const AdminOutlet = () => {
                 onChange={handleInputChange}
               >
                 <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-                <option value="out_of_stock">Out of Stock</option>
+                <option value="archived">Archived</option>
+                <option value="draft">Draft</option>
               </select>
             </div>
 

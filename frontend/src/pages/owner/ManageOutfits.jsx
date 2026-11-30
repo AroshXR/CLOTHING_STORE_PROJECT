@@ -3,13 +3,13 @@ import MediaImage from '../../Components/MediaImage';
 import React, { useEffect } from 'react'
 import axios from 'axios'
 import { useNavigate } from 'react-router-dom'
-import { assets, dummyOutfitData } from '../../assets/assets'
+import { assets } from '../../assets/assets'
 import Title from '../../Components/pasindu/owner/Title'
 import { useState } from 'react'
 
 const ManageOutfits = () => {
 
-  const currency = process.env.REACT_APP_CURRENCY
+  const currency = process.env.REACT_APP_CURRENCY || 'LKR'
   const navigate = useNavigate()
 
   const [outfits,setOutfits] = useState([])
@@ -44,7 +44,7 @@ const ManageOutfits = () => {
             <tr>
               <th className="p-3 font-medium">Outfit</th>
               <th className="p-3 font-medium max-md:hidden">Category</th>
-              <th className="p-3 font-medium'">Price</th>
+              <th className="p-3 font-medium">Price</th>
               <th className="p-3 font-medium max-md:hidden">Status</th>
               <th className="p-3 font-medium">Actions</th>
             </tr>

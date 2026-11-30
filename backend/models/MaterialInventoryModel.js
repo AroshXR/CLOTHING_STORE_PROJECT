@@ -35,17 +35,18 @@ const materialInventorySchema = new mongoose.Schema({
   supplierId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Supplier',
-    required: true
+    required: false
   },
   supplierName: {
     type: String,
     required: true,
-    trim: true
+    trim: true,
+    default: 'Unknown'
   },
   orderId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'SupplierOrder',
-    required: true
+    required: false
   },
   category: {
     type: String,
