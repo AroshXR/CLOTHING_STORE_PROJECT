@@ -1,0 +1,12 @@
+{
+  "name": "clothing-store-project",
+  "private": true,
+  "scripts": {
+    "test": "npm run test:unit && npm run test:frontend",
+    "test:unit": "npm --prefix backend run test:unit",
+    "test:priority": "npm --prefix backend run test:priority",
+    "test:backend": "npm --prefix backend test",
+    "test:frontend": "npm --prefix frontend test",
+    "test:all": "npm --prefix backend test && npm --prefix frontend test"
+  }
+}

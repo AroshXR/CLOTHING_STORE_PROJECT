@@ -2,6 +2,8 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
 const fs = require('fs');
+require('dotenv').config({ path: path.join(__dirname, '..', '.env.local') });
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 process.env.JWT_SECRET = 'isolated-integration-test-secret-never-used-in-production';
@@ -26,11 +28,16 @@ async function request(method, url, user, body, headers = {}) {
   const data = response.headers.get('content-type')?.includes('application/json') ? await response.json() : await response.text();
   return { status: response.status, data };
 }
-const testDbName = `platform-priority-tests-${process.pid}-${Date.now()}`;
+const testDbName = `pri-test-${process.pid}-${Date.now().toString(36)}`;
 before(async () => {
   const uri = process.env.TEST_MONGODB_URI;
   if (!uri) throw new Error('TEST_MONGODB_URI must be set to a MongoDB replica set URI to run priority tests.');
-  await mongoose.connect(uri, { dbName: testDbName });
+  await mongoose.connect(uri, {
+    dbName: testDbName,
+    family: 4,
+    serverSelectionTimeoutMS: 30000,
+    connectTimeoutMS: 30000
+  });
   const app = createApp();
   await Promise.all(Object.values(mongoose.models).map(model => model.init()));
   server = app.listen(0, '127.0.0.1');

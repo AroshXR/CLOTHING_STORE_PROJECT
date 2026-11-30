@@ -6,6 +6,7 @@
     "create-admin": "node create-admin.js",
     "test": "node --test --test-concurrency=1 test/*.test.js",
     "test:unit": "node --test --test-concurrency=1 test/*.unit.test.js",
+    "test:priority": "node --test --test-concurrency=1 test/priority.test.js",
     "start": "nodemon app.js"
   },
   "author": "",
