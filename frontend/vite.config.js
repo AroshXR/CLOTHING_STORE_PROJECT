@@ -1,11 +1,16 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'url';
+
+const configDir = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), 'REACT_APP_');
+  const env = loadEnv(mode, configDir, 'REACT_APP_');
   const define = {};
-  for (const key of new Set(['REACT_APP_API_BASE_URL', 'REACT_APP_CURRENCY', ...Object.keys(env)])) {
-    define[`process.env.${key}`] = env[key] === undefined ? 'undefined' : JSON.stringify(env[key]);
+  if (mode !== 'test') {
+    for (const key of new Set(['REACT_APP_API_BASE_URL', 'REACT_APP_CURRENCY', ...Object.keys(env)])) {
+      define[`process.env.${key}`] = env[key] === undefined ? 'undefined' : JSON.stringify(env[key]);
+    }
   }
 
   return {

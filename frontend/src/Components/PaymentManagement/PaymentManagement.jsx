@@ -9,7 +9,8 @@ import MediaImage from '../MediaImage';
 
 import './CashCheckout.css';
 
-const amount = value => '$' + Number(value || 0).toFixed(2);
+const CURRENCY = process.env.REACT_APP_CURRENCY || 'LKR';
+const amount = value => `${CURRENCY} ${Number(value || 0).toFixed(2)}`;
 const contactFields = [['firstName', 'First name'], ['lastName', 'Last name'], ['email', 'Email', 'email'], ['phone', 'Phone', 'tel']];
 const addressFields = [['address', 'Street address'], ['city', 'City'], ['state', 'Province / state'], ['zipCode', 'Postal code'], ['country', 'Country']];
 export default function CheckoutPage() {
@@ -61,6 +62,20 @@ export default function CheckoutPage() {
 
   async function submit(event) {
     event.preventDefault();
+    if (step === 1) {
+      const phone = String(details.phone || '').trim();
+      if (!/^\+?[\d\s\-()]{7,20}$/.test(phone)) {
+        setError('Please enter a valid phone number.');
+        return;
+      }
+      if (!collection && String(details.zipCode || '').trim().length > 10) {
+        setError('Postal code must be 10 characters or fewer.');
+        return;
+      }
+      setError('');
+      setStep(2);
+      return;
+    }
     if (step < 3) { setStep(step + 1); return; }
     if (!quote || quoting || submitting) return;
     const body = { items: cart.items, deliveryDetails: details, shippingMethod, giftWrap, expectedTotal: quote.total };
@@ -100,7 +115,7 @@ export default function CheckoutPage() {
             </select></label>
             <div className="cash-fields">
             {[...contactFields, ...(collection ? [] : addressFields)].map(([name, label, type]) => <label key={name}>{label}
-              <input name={name} type={type || 'text'} required maxLength={name === 'address' ? 200 : name === 'email' ? 254 : 50}
+              <input name={name} type={type || 'text'} required maxLength={name === 'address' ? 200 : name === 'email' ? 254 : name === 'zipCode' ? 10 : name === 'phone' ? 20 : 50}
                 value={details[name]} onChange={event => setDetails({ ...details, [name]: event.target.value })} />
             </label>)}</div>
             {collection && <p>Your rental or order will be collected in person.</p>}

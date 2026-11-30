@@ -11,8 +11,13 @@ const parts = { Object_6: 'trim', Object_8: 'trim', ChestDesignFace: 'front', Ob
 function useArtwork(design) {
   const { token } = useAuth();
   const signature = JSON.stringify([...new Set(design.placedDesigns.map(layer => layer.preview))].sort());
-  const [state, setState] = useState({ signature: '', images: {}, error: '', loading: false });
+  const isEmpty = signature === '[]';
+  const [state, setState] = useState({ signature: '[]', images: {}, error: '', loading: false });
   useEffect(() => {
+    if (isEmpty) {
+      setState(prev => (prev.signature === '[]' && !prev.loading ? prev : { signature: '[]', images: {}, loading: false, error: '' }));
+      return undefined;
+    }
     const controller = new AbortController(), objects = [];
     let cancelled = false;
     setState({ signature, images: {}, loading: true, error: '' });
@@ -29,7 +34,8 @@ function useArtwork(design) {
     })).then(entries => { if (!cancelled) setState({ signature, images: Object.fromEntries(entries), loading: false, error: '' }); })
       .catch(error => { if (!cancelled) setState({ signature, images: {}, loading: false, error: error.message || 'Artwork could not be loaded.' }); });
     return () => { cancelled = true; controller.abort(); objects.forEach(url => URL.revokeObjectURL(url)); };
-  }, [signature, token]);
+  }, [signature, isEmpty, token]);
+  if (isEmpty) return state.signature === '[]' ? state : { signature: '[]', images: {}, loading: false, error: '' };
   return state.signature === signature ? state : { images: {}, loading: true, error: '' };
 }
 export function useGarment(design) {
@@ -67,7 +73,7 @@ export function useGarment(design) {
         trim: id.includes('Sleeve') ? design.trimColor : '',
         placed,
         lettering: design.lettering.filter(layer => layer.side === id),
-        loading: artwork.loading
+        loading: placed.length > 0 ? artwork.loading : false
       });
       const prev = prevPanelState.current[id];
       const artworkChanged = placed.length > 0 && prev?.images !== artwork.images;

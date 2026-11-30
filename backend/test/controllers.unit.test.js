@@ -171,6 +171,28 @@ describe('UserController validation & createNotification (L1 & L3)', () => {
     assert.deepEqual(receivedOptions, { new: true, runValidators: true });
     assert.equal(res.statusCode, 400);
   });
+
+  test('updateCurrentUser maps duplicate key error (E11000) to 409 (M17)', async () => {
+    const originalFindOne = User.findOne;
+    User.findOne = () => ({ select: () => ({ lean: async () => null }) });
+    User.findByIdAndUpdate = () => ({
+      select: async () => {
+        const err = new Error('duplicate key');
+        err.code = 11000;
+        throw err;
+      },
+    });
+    try {
+      const res = createRes();
+      await updateCurrentUser({
+        user: { _id: validId },
+        body: { email: 'taken@example.com' },
+      }, res);
+      assert.equal(res.statusCode, 409);
+    } finally {
+      User.findOne = originalFindOne;
+    }
+  });
 });
 
 describe('InventoryController.importCSV blank supplierName matching (L7)', () => {

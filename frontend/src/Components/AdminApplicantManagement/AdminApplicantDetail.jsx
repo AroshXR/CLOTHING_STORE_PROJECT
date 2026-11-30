@@ -170,12 +170,14 @@ export default function AdminApplicantDetail() {
 
   // Optional real-time updates via Socket.IO with polling fallback
   useEffect(() => {
+    let cancelled = false;
     let cleanup = () => {};
     let pollTimer = null;
 
     const setup = async () => {
       try {
         const mod = await import('socket.io-client');
+        if (cancelled) return;
         const io = mod.io || mod.default;
         if (!io) throw new Error('socket.io-client not available');
         const socket = io(API_BASE_URL || undefined, { transports: ['websocket'], reconnection: true, auth: { token: localStorage.getItem('token') } });
@@ -202,6 +204,7 @@ export default function AdminApplicantDetail() {
           } catch (_) {}
         };
       } catch (e) {
+        if (cancelled) return;
         // Fallback polling every 15s if socket unavailable
         pollTimer = setInterval(() => {
           fetchApplicant();
@@ -211,7 +214,10 @@ export default function AdminApplicantDetail() {
     };
 
     setup();
-    return () => cleanup();
+    return () => {
+      cancelled = true;
+      cleanup();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 

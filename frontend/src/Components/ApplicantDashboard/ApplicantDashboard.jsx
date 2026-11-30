@@ -427,6 +427,7 @@ const ApplicantDashboard = () => {
     } catch (e) {
       console.error('Failed to update application:', e);
       setError(e.message || 'Failed to update application');
+      throw e;
     }
   };
 

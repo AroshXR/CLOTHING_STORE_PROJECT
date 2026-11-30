@@ -15,14 +15,23 @@ export const defaultBranding = Object.freeze({
 });
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 export const csvCell = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
-export const brandSlug = name => name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z\d]+/gi, '-').replace(/^-|-$/g, '').slice(0, 80) || 'store';
+export const brandSlug = name => String(name || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z\d]+/gi, '-').replace(/^-|-$/g, '').slice(0, 80) || 'store';
 const onColor = hex => {
-  const rgb = hex.slice(1).match(/../g)?.map(part => {
+  const safeHex = typeof hex === 'string' && /^#[0-9a-f]{6}$/i.test(hex) ? hex : defaultBranding.primaryColor;
+  const rgb = safeHex.slice(1).match(/../g)?.map(part => {
     const channel = parseInt(part, 16) / 255;
     return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   }) || [0, 0, 0];
   return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722 > 0.179 ? '#111827' : '#ffffff';
 };
+const mergeBranding = incoming => ({
+  ...defaultBranding,
+  ...(incoming || {}),
+  socialLinks: {
+    ...defaultBranding.socialLinks,
+    ...(incoming?.socialLinks || {})
+  }
+});
 const BrandingContext = createContext({ branding: defaultBranding, loading: false, error: '' });
 export const useBranding = () => useContext(BrandingContext);
 export function BrandingProvider({ children }) {
@@ -31,7 +40,7 @@ export function BrandingProvider({ children }) {
     setLoading(true); setError('');
     try {
       const { data } = await axios.get(apiUrl('/site-settings'), { signal });
-      if (!signal?.aborted) setBranding({ ...defaultBranding, ...data.data });
+      if (!signal?.aborted) setBranding(mergeBranding(data.data));
     } catch (err) {
       if (!signal?.aborted) setError(err.response?.data?.message || 'Unable to load site settings.');
     } finally { if (!signal?.aborted) setLoading(false); }
@@ -42,7 +51,7 @@ export function BrandingProvider({ children }) {
   }, [reload]);
   const save = useCallback(async settings => {
     const { data } = await axios.put(apiUrl('/site-settings'), settings);
-    setBranding({ ...defaultBranding, ...data.data });
+    setBranding(mergeBranding(data.data));
     return data.data;
   }, []);
   useEffect(() => {

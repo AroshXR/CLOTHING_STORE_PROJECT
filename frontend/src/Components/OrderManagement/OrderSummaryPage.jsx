@@ -52,12 +52,22 @@ const computeSummary = (orders) => {
     };
 };
 
-const formatCurrency = (value) =>
-    new Intl.NumberFormat(undefined, {
-        style: "currency",
-        currency: "USD",
-        maximumFractionDigits: 2,
-    }).format(value);
+const CURRENCY = process.env.REACT_APP_CURRENCY || 'LKR';
+const formatCurrency = (value) => {
+    const amount = Number(value || 0);
+    if (/^[A-Z]{3}$/.test(CURRENCY)) {
+        try {
+            return new Intl.NumberFormat(undefined, {
+                style: "currency",
+                currency: CURRENCY,
+                maximumFractionDigits: 2,
+            }).format(amount);
+        } catch (_) {
+            // Fallback below
+        }
+    }
+    return `${CURRENCY} ${amount.toFixed(2)}`;
+};
 
 const toDateOnly = (d) => {
     const date = new Date(d);

@@ -42,7 +42,7 @@ const applicantSchema = new Schema({
     type: String,
     trim: true,
     match: [
-      /^[\+]?[1-9][\d]{0,15}$/,
+      /^\+?[\d][\d\s-]{6,15}$/,
       "Please enter a valid phone number"
     ]
   },

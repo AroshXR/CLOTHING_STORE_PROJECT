@@ -46,7 +46,9 @@ const addUsers = async (request, response) => {
         return response.status(400).json({ status: "error", message: "Choose a supported account type" });
     }
 
-    if (!username || !address || !email || !password || !type) {
+    const normalizedUsername = typeof username === 'string' ? username.trim() : '';
+    const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    if (!normalizedUsername || !address || !normalizedEmail || !password || !type) {
         return response.status(400).json({
             status: "error",
             message: "Username, address, email, password, and type are required"
@@ -60,7 +62,7 @@ const addUsers = async (request, response) => {
 
     try {
         const existing = await User.findOne({
-            $or: [{ username }, { email }]
+            $or: [{ username: normalizedUsername }, { email: normalizedEmail }]
         });
 
         if (existing) {
@@ -72,9 +74,9 @@ const addUsers = async (request, response) => {
 
         const hashedPassword = await bcrypt.hash(password, 10);
         const user = await User.create({
-            username,
+            username: normalizedUsername,
             address,
-            email,
+            email: normalizedEmail,
             password: hashedPassword,
             type,
             role: type === 'Admin' ? 'admin' : 'customer',
@@ -83,6 +85,15 @@ const addUsers = async (request, response) => {
 
         return response.status(201).json({ status: "ok", user: sanitizeUser(user) });
     } catch (error) {
+        if (error.code === 11000) {
+            return response.status(409).json({
+                status: "error",
+                message: "A user with the same username or email already exists"
+            });
+        }
+        if (error.name === "ValidationError") {
+            return response.status(400).json({ status: "error", message: error.message });
+        }
         console.error("Failed to create user:", error);
         return response.status(500).json({ status: "error", message: "Unable to add user" });
     }
@@ -134,25 +145,26 @@ const updateUser = async (request, response) => {
         return response.status(400).json({ status: "error", message: "Choose a supported account type" });
     }
 
-    if (username !== undefined) updatePayload.username = username;
+    if (username !== undefined) updatePayload.username = typeof username === 'string' ? username.trim() : username;
     if (address !== undefined) updatePayload.address = address;
-    if (email !== undefined) updatePayload.email = email;
-    if (type !== undefined) {
-        updatePayload.type = type;
-        if (type === 'Admin') {
-            updatePayload.role = 'admin';
-        } else if (request.body.role && ['customer', 'owner'].includes(request.body.role)) {
-            updatePayload.role = request.body.role;
-        } else {
-            const existingTarget = await User.findById(id).select('role').lean();
-            updatePayload.role = existingTarget?.role === 'owner' && type === 'Customer' ? 'owner' : 'customer';
-        }
-    }
+    if (email !== undefined) updatePayload.email = typeof email === 'string' ? email.trim().toLowerCase() : email;
     if (phoneNumber !== undefined) updatePayload.phoneNumber = phoneNumber;
     if (identityEvidence !== undefined) updatePayload.identityEvidence = identityEvidence;
     if (identityNotes !== undefined) updatePayload.identityNotes = identityNotes;
 
     try {
+        if (type !== undefined) {
+            updatePayload.type = type;
+            if (type === 'Admin') {
+                updatePayload.role = 'admin';
+            } else if (request.body.role && ['customer', 'owner'].includes(request.body.role)) {
+                updatePayload.role = request.body.role;
+            } else {
+                const existingTarget = await User.findById(id).select('role').lean();
+                updatePayload.role = existingTarget?.role === 'owner' && type === 'Customer' ? 'owner' : 'customer';
+            }
+        }
+
         if (password !== undefined && password !== '') {
             const passwordError = validatePassword(password);
             if (passwordError) {
@@ -173,6 +185,15 @@ const updateUser = async (request, response) => {
 
         return response.status(200).json({ status: "ok", user: sanitizeUser(updatedUser) });
     } catch (error) {
+        if (error.code === 11000) {
+            return response.status(409).json({
+                status: "error",
+                message: "A user with the same username or email already exists"
+            });
+        }
+        if (error.name === "ValidationError") {
+            return response.status(400).json({ status: "error", message: error.message });
+        }
         console.error("Failed to update user:", error);
         return response.status(500).json({ status: "error", message: "Error updating user" });
     }
@@ -336,6 +357,15 @@ const updateCurrentUser = async (request, response) => {
 
         return response.status(200).json({ status: "ok", user: sanitizeUser(updatedUser) });
     } catch (error) {
+        if (error.code === 11000) {
+            return response.status(409).json({
+                status: "error",
+                message: "A user with the same username or email already exists"
+            });
+        }
+        if (error.name === "ValidationError") {
+            return response.status(400).json({ status: "error", message: error.message });
+        }
         console.error("Failed to update current user:", error);
         return response.status(500).json({ status: "error", message: "Error updating profile" });
     }

@@ -44,8 +44,22 @@ function LoginPage() {
       return defaultRoute;
     }
 
+    const adminOnlyPrefixes = [
+      '/admin',
+      '/admin-hub',
+      '/admin-outlet',
+      '/admin-jobs',
+      '/admin-applicants',
+      '/admin-cloth-customizer',
+      '/supplierManagement',
+      '/inventoryManagement',
+      '/clothing-inventory',
+      '/paymentDetails',
+      '/orderSummary'
+    ];
+
     if (userType === 'Admin' || userRole === 'admin') {
-      const allowedAdminPrefixes = ['/admin', '/supplierManagement', '/inventoryManagement', '/clothing-inventory', '/paymentDetails', '/orderSummary', '/owner'];
+      const allowedAdminPrefixes = [...adminOnlyPrefixes, '/owner'];
       return allowedAdminPrefixes.some((prefix) => requestedPath === prefix || requestedPath.startsWith(prefix + '/'))
         ? requestedPath
         : defaultRoute;
@@ -55,7 +69,7 @@ function LoginPage() {
       return requestedPath;
     }
     if (userType === 'Customer' || userType === 'Applicant') {
-      const disallowedPrefixes = ['/admin', '/supplierManagement', '/inventoryManagement', '/clothing-inventory', '/paymentDetails', '/orderSummary'];
+      const disallowedPrefixes = [...adminOnlyPrefixes, '/owner'];
       const isAllowed = !disallowedPrefixes.some((prefix) => requestedPath === prefix || requestedPath.startsWith(prefix + '/'));
       return isAllowed ? requestedPath : defaultRoute;
     }

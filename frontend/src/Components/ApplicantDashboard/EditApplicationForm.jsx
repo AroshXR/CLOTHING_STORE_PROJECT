@@ -72,8 +72,8 @@ const EditApplicationForm = ({ application, onSubmit, onClose, onPrev = () => {}
 
     if (!formData.age) {
       newErrors.age = 'Age is required';
-    } else if (formData.age < 16 || formData.age > 100) {
-      newErrors.age = 'Age must be between 16 and 100 years';
+    } else if (Number(formData.age) < 18 || Number(formData.age) > 45) {
+      newErrors.age = 'Age must be between 18 and 45 years';
     }
 
     if (!formData.address.trim()) {

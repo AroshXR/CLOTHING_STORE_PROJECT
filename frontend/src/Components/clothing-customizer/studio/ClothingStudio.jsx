@@ -16,7 +16,8 @@ import print6 from '../customizer_preset_designs/print 6.jpg';
 import './Studio.css';
 const presets = [print1, print2, print3, print4, print5, print6];
 const fallbackPrices = { basePrices: { tshirt: 25 }, sizePrices: { S: 0, M: 0, L: 3, XL: 5, XXL: 8 }, customUploadPrice: 25, customTextPrice: 0, presetDesigns: [15,20,18,12,10,8].map((price, i) => ({ id: i + 1, name: 'Design ' + (i + 1), price, isActive: true })) };
-const money = value => '$' + Number(value).toFixed(2);
+const CURRENCY = process.env.REACT_APP_CURRENCY || 'LKR';
+const money = value => `${CURRENCY} ${Number(value).toFixed(2)}`;
 function Slider({ label, value, min, max, onChange, onEnd, suffix = '' }) {
   return <label className="studio-slider"><span>{label}<span className="studio-slider-value" aria-hidden="true">{value}{suffix}</span></span><input aria-label={label} type="range" min={min} max={max} value={value} onChange={event => onChange(Number(event.target.value))} onPointerUp={onEnd} onKeyUp={onEnd} onBlur={onEnd} /></label>;
 }
@@ -39,21 +40,29 @@ export default function ClothingStudio() {
     return () => controller.abort();
   }, []);
   useEffect(() => {
-    if (loaded.current) return;
-    loaded.current = true;
+    const controller = new AbortController();
+    const params = new URLSearchParams(location.search);
     try {
-      if (new URLSearchParams(location.search).get('edit') === 'true') {
+      if (params.get('edit') === 'true') {
         const source = JSON.parse(localStorage.getItem('editItemData') || 'null');
-        if (!source?._id) { setError('Open a saved design from your cart to edit it.'); return; }
+        const targetId = params.get('id') || source?._id;
+        if (!targetId) { setError('Open a saved design from your cart to edit it.'); return () => controller.abort(); }
         // Ownership and the current saved state are checked by the API.
-        axios.get(apiUrl('/cloth-customizer/' + source._id)).then(response => {
-          dispatch({ type: 'reset', design: loadDesign(response.data.data) }); setEditingId(source._id); localStorage.removeItem('editItemData');
-        }).catch(() => setError('This design could not be opened. Sign in to the account that saved it.'));
-      } else {
+        axios.get(apiUrl('/cloth-customizer/' + targetId), { signal: controller.signal }).then(response => {
+          if (controller.signal.aborted) return;
+          dispatch({ type: 'reset', design: loadDesign(response.data.data) });
+          setEditingId(targetId);
+          setError('');
+        }).catch(err => {
+          if (err.code !== 'ERR_CANCELED') setError('This design could not be opened. Sign in to the account that saved it.');
+        });
+      } else if (!loaded.current) {
+        loaded.current = true;
         const draft = sessionStorage.getItem('customizer-draft');
         if (draft) { dispatch({ type: 'reset', design: loadDesign(JSON.parse(draft)) }); sessionStorage.removeItem('customizer-draft'); }
       }
     } catch (_) { setError('The saved design could not be opened. You can start a new design.'); }
+    return () => controller.abort();
   }, [location.search]);
   function choosePanel(side) {
     setPanel(side); setSelectedId(layers.find(layer => layer.side === side)?.layerId || null); end();

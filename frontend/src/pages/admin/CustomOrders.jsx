@@ -81,7 +81,7 @@ export default function AdminCustomOrders() {
             <div><strong>Type/Color/Size:</strong> {order.config?.clothingType || '—'} / {order.config?.color || '—'} / {order.config?.size || '—'}</div>
             <div><strong>Quantity:</strong> {order.config?.quantity ?? '—'}</div>
             <div><strong>Status:</strong> {productionLabel(order.status)}</div>
-            <div><strong>Price:</strong> {typeof order.price === 'number' ? `$${order.price.toFixed(2)}` : '—'}</div>
+            <div><strong>Price:</strong> {typeof order.price === 'number' ? `${process.env.REACT_APP_CURRENCY || 'LKR'} ${order.price.toFixed(2)}` : '—'}</div>
             <div><strong>Created:</strong> {order.createdAt ? new Date(order.createdAt).toLocaleString() : '—'}</div>
             {next && <button type="button" disabled={Boolean(updatingStatusId)} onClick={() => updateStatus(order._id, next)}>
               {updatingStatusId === order._id ? 'Updating…' : productionLabel(next, true)}

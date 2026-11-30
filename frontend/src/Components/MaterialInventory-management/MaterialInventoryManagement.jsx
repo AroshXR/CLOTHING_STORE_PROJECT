@@ -297,12 +297,13 @@ export default function MaterialInventoryManagement() {
           await updateInventoryItem(editingItem._id, formData)
           setSuccessMessage("Item updated successfully!")
         } else {
-          // Find supplier name if supplierId is provided
-          if (formData.supplierId) {
-            const supplier = suppliers.find(s => s._id === formData.supplierId)
-            formData.supplierName = supplier ? supplier.name : ""
+          // Find supplier name if supplierId is provided without mutating state
+          const payload = { ...formData }
+          if (payload.supplierId) {
+            const supplier = suppliers.find(s => s._id === payload.supplierId)
+            payload.supplierName = supplier ? supplier.name : ""
           }
-          await createInventoryItem(formData)
+          await createInventoryItem(payload)
           setSuccessMessage("Item created successfully!")
         }
       }
@@ -338,20 +339,6 @@ export default function MaterialInventoryManagement() {
         <div className="dashboard-header">
           <h1>Material Inventory Management</h1>
           <h3>Loading...</h3>
-        </div>
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="inventory-container">
-        <div className="dashboard-header">
-          <h1>Material Inventory Management</h1>
-          <p>Error: {error}</p>
-          <button onClick={() => window.location.reload()} className="btn btn-primary">
-            Retry
-          </button>
         </div>
       </div>
     )
@@ -1086,8 +1073,8 @@ export default function MaterialInventoryManagement() {
                           <input
                             type="number"
                             className="form-input"
-                            value={formData.quantity || ""}
-                            onChange={(e) => setFormData({ ...formData, quantity: parseInt(e.target.value) })}
+                            value={formData.quantity ?? ""}
+                            onChange={(e) => setFormData({ ...formData, quantity: e.target.value === "" ? "" : Number(e.target.value) })}
                             required
                             min="0"
                             placeholder="0"
@@ -1119,8 +1106,8 @@ export default function MaterialInventoryManagement() {
                           <input
                             type="number"
                             className="form-input"
-                            value={formData.minimumStock || 10}
-                            onChange={(e) => setFormData({ ...formData, minimumStock: parseInt(e.target.value) })}
+                            value={formData.minimumStock ?? ""}
+                            onChange={(e) => setFormData({ ...formData, minimumStock: e.target.value === "" ? "" : Number(e.target.value) })}
                             min="0"
                             placeholder="10"
                           />
@@ -1156,16 +1143,16 @@ export default function MaterialInventoryManagement() {
                               type="number"
                               step="0.01"
                               className="form-input price-input"
-                              value={formData.unitPrice || ""}
-                              onChange={(e) => setFormData({ ...formData, unitPrice: parseFloat(e.target.value) })}
+                              value={formData.unitPrice ?? ""}
+                              onChange={(e) => setFormData({ ...formData, unitPrice: e.target.value === "" ? "" : Number(e.target.value) })}
                               required
                               min="0"
                               placeholder="0.00"
                             />
                           </div>
-                          {formData.quantity && formData.unitPrice && (
+                          {formData.quantity !== "" && formData.quantity !== undefined && formData.unitPrice !== "" && formData.unitPrice !== undefined && Number.isFinite(Number(formData.quantity)) && Number.isFinite(Number(formData.unitPrice)) && (
                             <small className="form-help">
-                              Total Value: ${(formData.quantity * formData.unitPrice).toFixed(2)}
+                              Total Value: ${(Number(formData.quantity) * Number(formData.unitPrice)).toFixed(2)}
                             </small>
                           )}
                         </div>

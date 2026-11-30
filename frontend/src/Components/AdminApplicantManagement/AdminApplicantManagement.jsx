@@ -52,6 +52,7 @@ export default function AdminApplicantManagement() {
 
   // Optional real-time updates via Socket.IO with polling fallback
   useEffect(() => {
+    let cancelled = false;
     let cleanup = () => {};
     let pollTimer = null;
 
@@ -59,6 +60,7 @@ export default function AdminApplicantManagement() {
       // Try dynamic import of socket.io-client
       try {
         const mod = await import('socket.io-client');
+        if (cancelled) return;
         const io = mod.io || mod.default;
         if (!io) throw new Error('socket.io-client not available');
         const socket = io(API_BASE_URL || undefined, { transports: ['websocket'], reconnection: true, auth: { token: localStorage.getItem('token') } });
@@ -88,6 +90,7 @@ export default function AdminApplicantManagement() {
           } catch (_) {}
         };
       } catch (e) {
+        if (cancelled) return;
         // Fallback polling every 15s if socket unavailable
         pollTimer = setInterval(() => {
           fetchApplicants();
@@ -97,7 +100,10 @@ export default function AdminApplicantManagement() {
     };
 
     setup();
-    return () => cleanup();
+    return () => {
+      cancelled = true;
+      cleanup();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter]);
 
