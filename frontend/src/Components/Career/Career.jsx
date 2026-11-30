@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, MapPin, Clock3, Asterisk } from 'lucide-react';
 import axios from 'axios';
 import { apiUrl } from '../../config/api';
 import { useBranding } from '../../config/branding';
+import { useAuth } from '../../AuthGuard/authGuard';
 import Reveal from '../Editorial/Reveal';
 import EditorialPhoto from '../Editorial/EditorialPhoto';
 import ApplicantForm from './ApplicantForm';
@@ -13,6 +14,9 @@ import './Career.css';
 
 export default function Career() {
   const { branding } = useBranding();
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [jobs, setJobs] = useState([]), [state, setState] = useState('loading'), [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState(''), [search, setSearch] = useState(''), [selectedJob, setSelectedJob] = useState(null), [notice, setNotice] = useState('');
   useEffect(() => {
@@ -31,12 +35,22 @@ export default function Career() {
     const value = search.trim().toLowerCase();
     return jobs.filter(job => !value || [job.title, job.department, job.location, job.type, job.description, ...(Array.isArray(job.requirements) ? job.requirements : [])].filter(Boolean).join(' ').toLowerCase().includes(value));
   }, [jobs, search]);
-  function apply(job) { setNotice(''); setSelectedJob(job); }
+  function apply(job) {
+    if (auth && !auth.isAuthenticated()) {
+      navigate('/login', { state: { from: location } });
+      return;
+    }
+    setNotice('');
+    setSelectedJob(job);
+  }
   async function submit(data) {
     try {
       await axios.post(apiUrl('/applicant'), data, { headers: { 'Content-Type': 'multipart/form-data' } });
       setSelectedJob(null); setNotice('Your application was submitted successfully.');
     } catch (failure) {
+      if (failure.response?.status === 401) {
+        throw new Error('Please sign in to submit your application.');
+      }
       const message = failure.response?.data?.message || 'Your application was not submitted. Please check your connection and try again.';
       const details = failure.response?.data?.errors;
       throw new Error(Array.isArray(details) ? message + ' ' + details.join(' ') : message);
