@@ -1,18 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
+import { Vector3 } from 'three';
 import { Download, RotateCcw } from 'lucide-react';
 import { useGarment } from './useGarment';
 import Garment from './Garment';
 import PrintLayout from './PrintLayout';
-function Camera({ view, reset }) {
-  const { camera } = useThree();
+function Camera({ view, reset, framing, clothingType }) {
+  const { camera, size } = useThree();
   const controls = useRef();
   useEffect(() => {
-    camera.position.set(...(view === 'back' ? [0, .05, -3] : view === 'angle' ? [2.1, .4, 2.5] : view === 'leftSleeve' ? [3, .2, .3] : view === 'rightSleeve' ? [-3, .2, .3] : [0, .05, 3]));
-    controls.current?.target.set(0, 0, 0); controls.current?.update();
-  }, [view, reset, camera]);
-  return <OrbitControls ref={controls} makeDefault enablePan={false} minDistance={1.7} maxDistance={5} minPolarAngle={.45} maxPolarAngle={2.6} />;
+    const hat = ['cap', 'bucket-hat'].includes(clothingType), elevation = hat ? .8 : .2;
+    const direction = new Vector3(...(view === 'back' ? [0, elevation, -3] : view === 'angle' ? [2.1, hat ? .95 : .5, 2.8] : view === 'leftSleeve' ? [3, .2, .3] : view === 'rightSleeve' ? [-3, .2, .3] : [0, elevation, 3])).normalize();
+    const [width, height, depth] = framing.size;
+    const horizontal = width * Math.abs(direction.z) + depth * Math.abs(direction.x);
+    const distance = Math.max(height, horizontal / (size.width / size.height)) / (2 * Math.tan(camera.fov * Math.PI / 360)) * 1.15 + depth / 2;
+    const target = new Vector3(...framing.center);
+    camera.position.copy(target).addScaledVector(direction, distance);
+    controls.current?.target.copy(target); controls.current?.update();
+  }, [view, reset, camera, framing, clothingType, size.width, size.height]);
+  return <OrbitControls ref={controls} makeDefault enablePan={false} minDistance={.8} maxDistance={8} minPolarAngle={.45} maxPolarAngle={2.6} />;
 }
 export default function StudioWorkspace({ design, panel, selected, onMove, onEnd, viewMode }) {
   const resources = useGarment(design), renderer = useRef();
@@ -20,7 +27,7 @@ export default function StudioWorkspace({ design, panel, selected, onMove, onEnd
   useEffect(() => setCameraView(panel), [panel]);
   function download() {
     try {
-      const link = document.createElement('a'); link.download = (design.nickname.trim().replace(/[^a-z0-9-]/gi, '-').slice(0, 50) || 'my-shirt') + '-preview.png';
+      const link = document.createElement('a'); link.download = (design.nickname.trim().replace(/[^a-z0-9-]/gi, '-').slice(0, 50) || 'my-' + design.clothingType) + '-preview.png';
       link.href = renderer.current.domElement.toDataURL('image/png'); link.click(); setDownloadError('');
     } catch (_) { setDownloadError('Preview download is unavailable. Try again after the artwork has loaded.'); }
   }
@@ -30,9 +37,11 @@ export default function StudioWorkspace({ design, panel, selected, onMove, onEnd
     </div>
     <div className={'studio-views studio-views--' + viewMode}>
       <div className="studio-model-view"><div className="studio-stage-label"><span className="studio-dot" />Live 3D</div>
-        <Canvas frameloop="demand" camera={{ position: [0, .05, 3], fov: 38 }} dpr={[1, 1.5]} gl={{ antialias: true, preserveDrawingBuffer: true }} onCreated={({ gl }) => { renderer.current = gl; }}>
-          <ambientLight intensity={.7} /><hemisphereLight args={['#e6f2ff', '#475267', .7]} /><directionalLight position={[2, 3, 4]} intensity={1.6} /><directionalLight position={[-3, 1, -2]} intensity={1.2} />
-          <Garment resources={resources} /><Camera view={cameraView} reset={reset} />
+        <Canvas shadows frameloop="demand" camera={{ position: [0, .05, 3], fov: 38 }} dpr={[1, 1.5]} gl={{ antialias: true, preserveDrawingBuffer: true }} onCreated={({ gl }) => { renderer.current = gl; }}>
+          <ambientLight intensity={.2} /><hemisphereLight args={['#ffffff', '#878e96', .45]} />
+          <directionalLight position={[-3, 4, 5]} intensity={2.2} castShadow shadow-mapSize={[2048,2048]} shadow-normalBias={.002} shadow-bias={-.0001} shadow-camera-left={-2} shadow-camera-right={2} shadow-camera-top={2} shadow-camera-bottom={-2} shadow-camera-near={.1} shadow-camera-far={12} />
+          <directionalLight position={[4, 1, 3]} intensity={.3} /><directionalLight position={[1, 3, -4]} intensity={.7} />
+          <Garment resources={resources} /><Camera view={cameraView} reset={reset} framing={resources.framing} clothingType={design.clothingType} />
         </Canvas><p className="studio-stage-hint">Drag to rotate · Scroll to zoom</p>
       </div>
       <PrintLayout resources={resources} panel={panel} selected={selected} onMove={onMove} onEnd={onEnd} />

@@ -30,7 +30,7 @@ function LoginPage() {
         return '/userHome';
       case 'Customer':
       default:
-        return '/customizer';
+        return sessionStorage.getItem('customizer-draft') ? '/customizer?resume=true' : '/customizer';
     }
   };
 

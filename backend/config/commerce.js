@@ -1,5 +1,5 @@
 const defaultPrices = {
-  basePrices: { tshirt: 25 },
+  basePrices: require('./garments').basePrices,
   sizePrices: { S: 0, M: 0, L: 3, XL: 5, XXL: 8 },
   presetDesigns: [15, 20, 18, 12, 10, 8].map((price, index) => ({
     id: index + 1, name: `Design ${index + 1}`, price,

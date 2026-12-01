@@ -28,7 +28,7 @@ exports.updateClothCustomizer = async (req, res) => {
   const filter = owned(req), existing = await Design.findOne(filter);
   if (!existing) throw new HttpError(404, 'Design not found');
   const input = existing.toObject();
-  for (const field of ['clothingType', 'nickname', 'color', 'selectedDesign', 'size', 'quantity', 'designVersion', 'placedDesigns', 'panelColors', 'trimColor', 'lettering']) {
+  for (const field of ['clothingType', 'sleeveLength', 'nickname', 'color', 'selectedDesign', 'size', 'quantity', 'designVersion', 'placedDesigns', 'panelColors', 'trimColor', 'lettering']) {
     if (Object.prototype.hasOwnProperty.call(req.body, field)) input[field] = req.body[field];
   }
   const { design } = pricing.priceCustomization(input, await pricing.getPrices());

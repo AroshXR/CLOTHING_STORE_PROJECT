@@ -1,3 +1,4 @@
+import { designGarmentLabel } from '../clothing-customizer/studio/garments';
 const cleanOption = value => value && value !== 'N/A' ? String(value) : '';
 const amount = value => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0;
 export const lineKey = item => JSON.stringify([item.kind, item.sourceId, item.kind === 'product' ? item.size || '' : '', item.kind === 'product' ? item.color || '' : '']);
@@ -17,7 +18,7 @@ export function readBrowserCart(storage = localStorage) {
 }
 export function customItem(design) {
   const quantity = Math.max(1, Number(design.quantity) || 1);
-  return { ...design, kind: 'custom', sourceId: design._id, name: design.nickname || 'Custom T-shirt', quantity, price: amount(design.totalPrice) / quantity, totalPrice: amount(design.totalPrice) };
+  return { ...design, kind: 'custom', sourceId: design._id, name: design.nickname || 'Custom ' + designGarmentLabel(design), quantity, price: amount(design.totalPrice) / quantity, totalPrice: amount(design.totalPrice) };
 }
 export function writeBrowserLine(item, quantity, storage = localStorage) {
   const raw = JSON.parse(storage.getItem('outletCart') || '[]');
