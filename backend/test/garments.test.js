@@ -31,6 +31,16 @@ test('older price records provide defaults for new types and preserve free garme
   const prices = new Prices({ basePrices: { tshirt: 30 }, customUploadPrice: 25 });
   assert.equal(prices.basePrices.hoodie, 25);
 });
+
+test('all garment base prices retain required nonnegative price validation', async () => {
+  for (const type of garmentTypes) {
+    await new Prices({ basePrices: { [type]: 0 } }).validate();
+    for (const value of [-1, null]) {
+      await assert.rejects(new Prices({ basePrices: { [type]: value } }).validate(), error =>
+        error.name === 'ValidationError' && Boolean(error.errors['basePrices.' + type]));
+    }
+  }
+});
 test('unknown garments and sleeve artwork on hats and shorts are rejected', () => {
   assert.throws(() => priceCustomization(input('unknown')), /Unsupported clothing type/);
   for (const type of ['cap', 'bucket-hat', 'shorts']) {

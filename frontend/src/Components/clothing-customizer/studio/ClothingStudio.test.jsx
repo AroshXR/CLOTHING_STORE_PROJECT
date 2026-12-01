@@ -123,3 +123,25 @@ test('saved long sleeve shirts and login drafts restore their sleeve choice', as
   render(<MemoryRouter initialEntries={['/customizer?resume=true']}><ClothCustomizer /></MemoryRouter>);
   expect(await screen.findByRole('button', { name: 'Long sleeve', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('choosing a fresh garment does not consume an unrelated sign-in draft', async () => {
+  const draft = JSON.stringify({ clothingType: 'hoodie', designVersion: 2, color: '#880e4f', placedDesigns: [], lettering: [] });
+  sessionStorage.setItem('customizer-draft', draft);
+  render(<MemoryRouter initialEntries={['/customizer?garment=cap']}><ClothCustomizer /></MemoryRouter>);
+  await screen.findByRole('button', { name: 'Add Design 1 to Front' });
+  expect(JSON.parse(screen.getByTestId('preview-config').textContent)).toMatchObject({ clothingType: 'cap', color: '#f5f5f5' });
+  expect(sessionStorage.getItem('customizer-draft')).toBe(draft);
+});
+
+test('editing by URL uses the requested design and survives Strict Mode effect replay', async () => {
+  const saved = { _id: 'requested-shirt', clothingType: 'shirt', sleeveLength: 'long', designVersion: 2, color: '#ffffff', size: 'M', quantity: 1, placedDesigns: [], lettering: [] };
+  localStorage.setItem('editItemData', JSON.stringify({ _id: 'old-design' }));
+  axios.get.mockImplementation(url => Promise.resolve({ data: { status: 'ok', data: url.endsWith('/requested-shirt') ? saved : { basePrices: { shirt: 25 }, presetDesigns: [], sizePrices: {} } } }));
+  render(<React.StrictMode><MemoryRouter initialEntries={['/customizer?edit=true&id=requested-shirt']}><ClothCustomizer /></MemoryRouter></React.StrictMode>);
+  expect(await screen.findByRole('button', { name: 'Long sleeve', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const requests = axios.get.mock.calls.filter(([url]) => url.includes('/cloth-customizer/'));
+  expect(requests).toHaveLength(2);
+  expect(requests.every(([url]) => url.endsWith('/requested-shirt'))).toBe(true);
+  expect(requests[0][1].signal.aborted).toBe(true);
+  expect(requests[1][1].signal.aborted).toBe(false);
+});

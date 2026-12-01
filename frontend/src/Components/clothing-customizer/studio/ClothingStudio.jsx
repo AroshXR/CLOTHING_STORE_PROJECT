@@ -53,7 +53,6 @@ export default function ClothingStudio() {
         const targetId = params.get('id') || source?._id;
         if (!targetId) { setError('Open a saved design from your cart to edit it.'); return () => controller.abort(); }
         // Ownership and the current saved state are checked by the API.
-<<<<<<< HEAD
         axios.get(apiUrl('/cloth-customizer/' + targetId), { signal: controller.signal }).then(response => {
           if (controller.signal.aborted) return;
           dispatch({ type: 'reset', design: loadDesign(response.data.data) });
@@ -62,14 +61,8 @@ export default function ClothingStudio() {
         }).catch(err => {
           if (err.code !== 'ERR_CANCELED') setError('This design could not be opened. Sign in to the account that saved it.');
         });
-      } else if (!loaded.current) {
+      } else if (!loaded.current && params.get('resume') === 'true') {
         loaded.current = true;
-=======
-        axios.get(apiUrl('/cloth-customizer/' + source._id)).then(response => {
-          dispatch({ type: 'reset', design: loadDesign(response.data.data) }); setEditingId(source._id); localStorage.removeItem('editItemData');
-        }).catch(() => setError('This design could not be opened. Sign in to the account that saved it.'));
-      } else if (new URLSearchParams(location.search).get('resume') === 'true') {
->>>>>>> 0a514217c9b4ad99935828d830c4e13ac46d8ea4
         const draft = sessionStorage.getItem('customizer-draft');
         if (draft) { dispatch({ type: 'reset', design: loadDesign(JSON.parse(draft)) }); sessionStorage.removeItem('customizer-draft'); }
       }
