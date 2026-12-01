@@ -12,7 +12,7 @@ const Splash = lazy(() => import('./Components/Editorial/Splash'));
 const About = lazy(() => import('./Components/Editorial/About'));
 const LoginPage = lazy(() => import('./Components/Login_Register/Login'));
 const RegisterPage = lazy(() => import('./Components/Login_Register/Register'));
-const ClothingStudio = lazy(() => import('./Components/clothing-customizer/studio/ClothingStudio'));
+const ClothCustomizer = lazy(() => import('./Components/clothing-customizer/ClothCustomizer'));
 const Career = lazy(() => import('./Components/Career/Career'));
 const ApplicantDashboard = lazy(() => import('./Components/ApplicantDashboard/ApplicantDashboard'));
 const AdminJobManagement = lazy(() => import('./Components/AdminJobManagement/AdminJobManagement'));
@@ -72,7 +72,7 @@ function App() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/career" element={<Career />} />
-        <Route path="/customizer" element={<ClothingStudio />} />
+        <Route path="/customizer" element={<ClothCustomizer />} />
         <Route path="/outlet" element={<Outlet />} />
         <Route path="/outlet/:id" element={<OutletDetail />} />
         <Route path="/unauthorized" element={<Unauthorized />} />

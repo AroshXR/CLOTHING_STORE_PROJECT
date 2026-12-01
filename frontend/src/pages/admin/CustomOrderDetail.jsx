@@ -66,6 +66,7 @@ export default function AdminCustomOrderDetail() {
         <section className="ui-card">
           <h2>Configuration</h2>
           <div><strong>Type:</strong> {order.config?.clothingType}</div>
+          {order.config?.clothingType === 'shirt' && <div><strong>Sleeves:</strong> {order.config.sleeveLength === 'long' ? 'Long sleeve' : 'Short sleeve'}</div>}
           <div><strong>Size:</strong> {order.config?.size}</div>
           <div><strong>Color:</strong> {order.config?.color}</div>
           <div><strong>Quantity:</strong> {order.config?.quantity}</div>

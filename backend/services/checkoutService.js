@@ -198,7 +198,7 @@ function createCheckoutService({ models = defaults, transaction = runTransaction
         if (customPairs.length) {
           const createdProductions = await models.Production.create(customPairs.map(({ item, order }) => ({
             customerId: userId, sourceDesignId: item.sourceId, salesOrderId: order._id, paymentId: payment._id,
-            config: { clothingType: item.design.clothingType, size: item.size, color: item.color, quantity: item.quantity, notes: item.name },
+            config: { clothingType: item.design.clothingType, ...(item.design.clothingType === 'shirt' ? { sleeveLength: item.design.sleeveLength } : {}), size: item.size, color: item.color, quantity: item.quantity, notes: item.name },
             design: { designImageUrl: item.imageUrl, designMeta: clone(item.design) },
             previewGallery: item.imageUrl ? [item.imageUrl] : [], price: item.totalPrice, status: 'pending'
           })), { session, ordered: true });

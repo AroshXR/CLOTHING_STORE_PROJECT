@@ -20,3 +20,22 @@ test('the estimate prices every panel and honors zero-cost presets and lettering
   const design = { ...emptyDesign(), size: 'L', quantity: 2, placedDesigns: [{ id: 1, price: 1000 }, { id: 1, price: 1000 }, { isCustomUpload: true }], lettering: [{ text: 'Hello' }] };
   expect(studioPrice(design, { basePrices: { tshirt: 25 }, sizePrices: { L: 3 }, presetDesigns: [{ id: 1, price: 0 }], customUploadPrice: 10, customTextPrice: 2 }).total).toBe(80);
 });
+
+test('garment selection survives loading and estimates use its configured base price', () => {
+  const cap = loadDesign({ ...emptyDesign('cap'), panelColors: { front: '#ffffff', back: '#263238' } });
+  expect(cap.clothingType).toBe('cap');
+  expect(Object.keys(cap.panelColors)).toEqual(['front', 'back']);
+  expect(studioPrice(cap, { basePrices: { tshirt: 99, cap: 12 } }).total).toBe(12);
+  expect(studioPrice(cap, { basePrices: { cap: 0 } }).total).toBe(0);
+  expect(studioPrice(emptyDesign('hoodie'), { basePrices: { tshirt: 99 } }).total).toBe(25);
+});
+
+test('shirt sleeve variants survive loading and older shirts default to short sleeves', () => {
+  const long = emptyDesign('shirt', { sleeveLength: 'long' });
+  expect(long.sleeveLength).toBe('long');
+  expect(loadDesign(long).sleeveLength).toBe('long');
+  expect(loadDesign({ clothingType: 'shirt' }).sleeveLength).toBe('short');
+  expect(loadDesign({ clothingType: 'shirt', sleeveLength: 'invalid' }).sleeveLength).toBe('short');
+  expect(loadDesign({ clothingType: 'cap', sleeveLength: 'long' })).not.toHaveProperty('sleeveLength');
+  expect(studioPrice(long, { basePrices: { shirt: 30 } }).total).toBe(30);
+});

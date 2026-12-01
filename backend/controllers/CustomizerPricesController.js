@@ -9,9 +9,7 @@ const getCustomizerPrices = async (req, res) => {
         // If no prices exist, create default prices
         if (!prices) {
         prices = new CustomizerPrices({
-            basePrices: {
-                tshirt: 25
-            },
+            basePrices: require('../config/garments').basePrices,
             sizePrices: {
                 S: 0,
                 M: 0,

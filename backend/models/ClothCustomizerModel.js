@@ -18,7 +18,8 @@ const textSchema = new Schema({
 }, { _id: false });
 const schema = new Schema({
   userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-  clothingType: { type: String, enum: ['tshirt'], required: true, default: 'tshirt' },
+  clothingType: { type: String, enum: require('../config/garments').garmentTypes, required: true, default: 'tshirt' },
+  sleeveLength: { type: String, enum: ['short', 'long'] },
   nickname: { type: String, trim: true, maxlength: 50, default: 'My Custom T-Shirt' },
   color: { type: String, required: true },
   selectedDesign: { type: artworkSchema, default: null },

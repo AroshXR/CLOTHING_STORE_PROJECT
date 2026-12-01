@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, CalendarDays, Minus, Plus, RefreshCw, Shirt, ShoppingBag, Trash2 } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CalendarDays, Minus, Plus, RefreshCw, ShoppingBag, Trash2 } from 'lucide-react';
 import axios from 'axios';
 import { useAuth } from '../../AuthGuard/authGuard';
 import { apiUrl } from '../../config/api';
 import MediaImage from '../MediaImage';
+import GarmentIllustration from '../clothing-customizer/studio/GarmentIllustration';
 import Reveal from '../Editorial/Reveal';
 import { priceLabel } from '../Editorial/CommerceParts';
 import { checkoutItems, customItem, lineKey, readBrowserCart, writeBrowserLine } from './cartItems';
@@ -96,9 +97,9 @@ export default function OrderManagement() {
           const lines = visible.filter(item => item.kind === group.kind); if (!lines.length) return null;
           return <section className="cart-group" aria-label={group.title} key={group.kind}><div className="cart-group-heading"><div><h2>{group.title}</h2><p>{group.copy}</p></div><span>{lines.length} {lines.length === 1 ? 'item' : 'items'}</span></div>
             {lines.map(item => <article className="bag-line" key={lineKey(item)} aria-label={item.name}>
-              <div className="bag-line-image">{item.kind === 'custom' ? <div className="bag-custom-preview" style={{ '--garment-colour': /^#[a-f\d]{6}$/i.test(item.color || '') ? item.color : '#ddd' }}><Shirt size={54} strokeWidth={1} /></div> : item.imageUrl ? <MediaImage src={item.imageUrl} alt={item.name} /> : <ShoppingBag size={30} />}</div>
+              <div className="bag-line-image">{item.kind === 'custom' ? <div className="bag-custom-preview"><GarmentIllustration type={item.clothingType} color={/^#[a-f\d]{6}$/i.test(item.color || '') ? item.color : '#ddd'} /></div> : item.imageUrl ? <MediaImage src={item.imageUrl} alt={item.name} /> : <ShoppingBag size={30} />}</div>
               <div className="bag-line-copy"><span className="ed-kicker">{item.kind === 'product' ? 'SHOP COLLECTION' : item.kind === 'custom' ? 'MADE BY YOU' : 'RENTAL BOOKING'}</span><h3>{item.name}</h3><p>{[item.size && 'Size ' + item.size, item.color && 'Colour ' + item.color].filter(Boolean).join(' · ')}</p>
-                {item.kind === 'custom' && <p>{(item.placedDesigns || []).length || (item.selectedDesign ? 1 : 0)} artwork layers{item.lettering?.length ? ' · ' + item.lettering.length + ' messages' : ''}</p>}
+                {item.kind === 'custom' && <p>{item.clothingType === 'shirt' && <>{item.sleeveLength === 'long' ? 'Long sleeve' : 'Short sleeve'} shirt · </>}{(item.placedDesigns || []).length || (item.selectedDesign ? 1 : 0)} artwork layers{item.lettering?.length ? ' · ' + item.lettering.length + ' messages' : ''}</p>}
                 {item.kind === 'booking' && <><p className="bag-rental-dates"><CalendarDays size={13} /> {date(item.reservationDate)} — {date(item.returnDate)}</p>{item.location && <p>Collection: {item.location}</p>}<p>One confirmed booking · cash on collection</p></>}
                 {item.blocked && <p className="bag-line-issue">{item.blocked}</p>}
                 <div className="bag-line-links">{item.kind === 'custom' ? <button type="button" disabled={busy} onClick={() => edit(item)}>Edit design</button> : <Link to={item.kind === 'booking' ? '/my-bookings' : '/outlet/' + item.sourceId}>{item.kind === 'booking' ? 'Manage booking' : 'View item'}</Link>}<button type="button" disabled={busy} aria-label={'Remove ' + item.name + ' from cart'} onClick={() => remove(item)}><Trash2 size={12} /> Remove from cart</button></div>

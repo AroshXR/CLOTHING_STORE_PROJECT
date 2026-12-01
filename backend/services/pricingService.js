@@ -2,6 +2,7 @@ const CustomizerPrices = require('../models/CustomizerPricesModel');
 const HttpError = require('../utils/HttpError');
 const { defaultPrices, shippingPrices, taxRate, giftWrapPrice } = require('../config/commerce');
 const { canonicalStudio, number } = require('./studioDesign');
+const { garments, garmentTypes } = require('../config/garments');
 
 const money = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 const quantity = value => {
@@ -60,7 +61,9 @@ function artwork(input, prices) {
 
 function priceCustomization(input, prices = defaultPrices) {
   const clothingType = input.clothingType || 'tshirt';
-  if (clothingType !== 'tshirt') throw new HttpError(400, 'Unsupported clothing type');
+  if (!garmentTypes.includes(clothingType)) throw new HttpError(400, 'Unsupported clothing type');
+  const sleeveLength = input.sleeveLength ?? 'short';
+  if (clothingType === 'shirt' && !['short', 'long'].includes(sleeveLength)) throw new HttpError(400, 'Select short or long shirt sleeves');
   const size = String(input.size || '');
   if (!['S', 'M', 'L', 'XL', 'XXL'].includes(size)) throw new HttpError(400, 'Select a valid clothing size');
   const namedColors = { white: '#ffffff', black: '#000000' };
@@ -70,9 +73,9 @@ function priceCustomization(input, prices = defaultPrices) {
   const studio = modern ? canonicalStudio(input, color, prices, artwork, priceValue) : null;
   const selectedDesign = modern ? studio.selectedDesign : artwork(input.selectedDesign, prices);
   const count = quantity(input.quantity ?? 1);
-  const unitPrice = money(priceValue(prices.basePrices[clothingType]) + priceValue(prices.sizePrices[size] ?? 0) + (studio ? studio.designPrice : selectedDesign?.price || 0));
+  const unitPrice = money(priceValue(prices.basePrices?.[clothingType] ?? defaultPrices.basePrices[clothingType]) + priceValue(prices.sizePrices[size] ?? 0) + (studio ? studio.designPrice : selectedDesign?.price || 0));
   const design = {
-    clothingType, nickname: String(input.nickname || 'My Custom T-Shirt').trim().slice(0, 50), color,
+    clothingType, ...(clothingType === 'shirt' ? { sleeveLength } : {}), nickname: String(input.nickname || 'My Custom ' + (clothingType === 'shirt' ? (sleeveLength === 'long' ? 'Long Sleeve Shirt' : 'Short Sleeve Shirt') : garments[clothingType].label)).trim().slice(0, 50), color,
     selectedDesign, placedDesigns: studio ? studio.placedDesigns : selectedDesign ? [{ ...selectedDesign, side: 'front' }] : [],
     ...(studio ? { panelColors: studio.panelColors, trimColor: studio.trimColor, lettering: studio.lettering } : {}),
     size, quantity: count, totalPrice: money(unitPrice * count), designVersion: modern ? 2 : 1

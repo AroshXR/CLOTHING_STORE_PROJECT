@@ -1,5 +1,6 @@
 const HttpError = require('../utils/HttpError');
 const sides = ['front', 'back', 'leftSleeve', 'rightSleeve'];
+const { garmentPanels } = require('../config/garments');
 const color = (value, fallback) => {
   const result = value || fallback;
   if (typeof result !== 'string' || !/^#[a-f\d]{6}$/i.test(result)) throw new HttpError(400, 'Choose a valid panel color');
@@ -16,17 +17,18 @@ function key(value, fallback, used) {
   used.add(result); return result;
 }
 function canonicalStudio(input, baseColor, prices, parseArtwork, priceValue) {
+  const availableSides = garmentPanels(input.clothingType || 'tshirt');
   if (!Array.isArray(input.placedDesigns) || input.placedDesigns.length > 8) throw new HttpError(400, 'Use up to eight artwork layers');
   const used = new Set();
   const placedDesigns = input.placedDesigns.map((layer, index) => {
-    if (!layer || !sides.includes(layer.side)) throw new HttpError(400, 'Invalid garment panel');
+    if (!layer || !availableSides.includes(layer.side)) throw new HttpError(400, 'Invalid garment panel');
     const parsed = parseArtwork(layer, prices);
     if (!parsed) throw new HttpError(400, 'Select artwork for each layer');
     return { ...parsed, side: layer.side, layerId: key(layer.layerId, 'artwork-' + index, used) };
   });
   const source = input.panelColors || {};
-  if (typeof source !== 'object' || Array.isArray(source) || Object.keys(source).some(side => !sides.includes(side))) throw new HttpError(400, 'Invalid panel colors');
-  const panelColors = Object.fromEntries(sides.map(side => [side, color(source[side], baseColor)]));
+  if (typeof source !== 'object' || Array.isArray(source) || Object.keys(source).some(side => !availableSides.includes(side))) throw new HttpError(400, 'Invalid panel colors');
+  const panelColors = Object.fromEntries(availableSides.map(side => [side, color(source[side], baseColor)]));
   if (!Array.isArray(input.lettering ?? []) || (input.lettering || []).length > 2) throw new HttpError(400, 'Use up to two text layers');
   const lettering = (input.lettering || []).map((layer, index) => {
     if (!layer || !['front', 'back'].includes(layer.side) || typeof layer.text !== 'string' || !layer.text.trim() || layer.text.length > 40 || /[\u0000-\u001f]/.test(layer.text)) throw new HttpError(400, 'Text must contain 1 to 40 characters on the front or back');

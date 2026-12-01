@@ -6,6 +6,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import './ClothCustomizer.css';
 import axios from 'axios';
 import { useAuth } from '../../AuthGuard/authGuard';
+import { GARMENTS } from './studio/garments';
 
 import print1 from './customizer_preset_designs/print 1.jpg'
 import print2 from './customizer_preset_designs/print 2.jpg'
@@ -80,12 +81,12 @@ export default function AdminClothCustomizer() {
 	};
 
 	// Update base price
-	const updateBasePrice = (value) => {
+	const updateBasePrice = (type, value) => {
 		setPrices(prev => ({
 			...prev,
 			basePrices: {
 				...prev.basePrices,
-				tshirt: parseFloat(value) || 0
+				[type]: parseFloat(value) || 0
 			}
 		}));
 	};
@@ -189,17 +190,18 @@ export default function AdminClothCustomizer() {
 						<div className="arosh-pricing-section">
 							<h3>Base Price</h3>
 							<div className="arosh-price-inputs">
-								<div className="arosh-price-input">
-									<label>T-Shirt Base Price:</label>
+								{GARMENTS.map(garment => <div className="arosh-price-input" key={garment.id}>
+									<label>{garment.label} base price:
 									<input
 										type="number"
-										value={prices.basePrices.tshirt}
-										onChange={(e) => updateBasePrice(e.target.value)}
+										value={prices.basePrices[garment.id] ?? 25}
+										onChange={(e) => updateBasePrice(garment.id, e.target.value)}
 										min="0"
 										step="0.01"
 										className="arosh-base-price-input"
 									/>
-								</div>
+									</label>
+								</div>)}
 							</div>
 						</div>
 

@@ -3,13 +3,7 @@ const Schema = mongoose.Schema;
 
 const customizerPricesSchema = new Schema({
     // Base prices for different clothing types
-    basePrices: {
-        tshirt: {
-            type: Number,
-            required: true,
-            default: 25
-        }
-    },
+    basePrices: Object.fromEntries(require('../config/garments').garmentTypes.map(type => [type, { type: Number, min: 0, default: 25 }])),
     
     // Size extra prices
     sizePrices: {

@@ -15,6 +15,7 @@ const MeasurementSchema = new mongoose.Schema(
 const ConfigSchema = new mongoose.Schema(
   {
     clothingType: { type: String, required: true },
+    sleeveLength: { type: String, enum: ['short', 'long'] },
     size: { type: String, required: true },
     color: { type: String, required: true },
     quantity: { type: Number, default: 1, min: 1 },

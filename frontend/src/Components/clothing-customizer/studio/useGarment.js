@@ -5,6 +5,8 @@ import axios from 'axios';
 import { mediaUrl, isApiMedia } from '../../../config/api';
 import { useAuth } from '../../../AuthGuard/authGuard';
 import { PANELS } from './design';
+import { garmentPanels } from './garments';
+import { createGarmentMeshes } from './garmentGeometry';
 import { paintPanel, panelGeometry, panelMask, WIDTH, HEIGHT } from './paint';
 
 const parts = { Object_6: 'trim', Object_8: 'trim', ChestDesignFace: 'front', Object_10: 'front', Object_11: 'front', Object_12: 'front', Object_14: 'back', Object_15: 'back', Object_16: 'back', Object_18: 'leftSleeve', Object_20: 'rightSleeve' };
@@ -34,13 +36,24 @@ function useArtwork(design) {
 }
 export function useGarment(design) {
   const { nodes } = useGLTF('/models/t_shirt.glb');
-  const meshes = useMemo(() => Object.entries(parts).filter(([name]) => nodes[name]?.geometry).map(([name, panel]) => ({ name, panel, geometry: panel === 'trim' ? nodes[name].geometry.clone() : panelGeometry(nodes[name].geometry, panel) })), [nodes]);
-  const masks = useMemo(() => Object.fromEntries(PANELS.map(panel => [panel.id, panelMask(meshes, panel.id)])), [meshes]);
+  const legacy = design.clothingType === 'tshirt';
+  const panels = useMemo(() => PANELS.filter(panel => garmentPanels(design.clothingType).includes(panel.id)), [design.clothingType]);
+  const meshes = useMemo(() => legacy ? Object.entries(parts).filter(([name]) => nodes[name]?.geometry).map(([name, panel]) => ({ name, panel, geometry: panel === 'trim' ? nodes[name].geometry.clone() : panelGeometry(nodes[name].geometry, panel), fabric: panel === 'trim' ? 'rib' : 'jersey', castShadow: !['Object_11', 'Object_15'].includes(name), receiveShadow: !['Object_11', 'Object_15'].includes(name) })) : createGarmentMeshes(design.clothingType, { nodes, sleeveLength: design.sleeveLength }), [nodes, legacy, design.clothingType, design.sleeveLength]);
+  const framing = useMemo(() => {
+    const bounds = new THREE.Box3();
+    meshes.forEach(({ geometry }) => { geometry.computeBoundingBox(); bounds.union(geometry.boundingBox); });
+    if (legacy) {
+      bounds.translate(new THREE.Vector3(0, -1.287, 0));
+      bounds.min.multiplyScalar(2); bounds.max.multiplyScalar(2);
+    }
+    return { center: bounds.getCenter(new THREE.Vector3()).toArray(), size: bounds.getSize(new THREE.Vector3()).toArray() };
+  }, [meshes, legacy]);
+  const masks = useMemo(() => Object.fromEntries(panels.map(panel => [panel.id, panelMask(meshes, panel.id)])), [meshes, panels]);
   const artwork = useArtwork(design);
   const { canvases, textures } = useMemo(() => {
     const nextCanvases = {};
     const nextTextures = {};
-    for (const panel of PANELS) {
+    for (const panel of panels) {
       const canvas = document.createElement('canvas');
       canvas.width = WIDTH;
       canvas.height = HEIGHT;
@@ -53,13 +66,13 @@ export function useGarment(design) {
       nextTextures[panel.id] = texture;
     }
     return { canvases: nextCanvases, textures: nextTextures };
-  }, []);
+  }, [panels]);
   const [version, setVersion] = useState(0);
   const prevPanelState = useRef({});
   const pendingDispose = useRef(new WeakMap());
   useEffect(() => {
     let changed = false;
-    for (const panel of PANELS) {
+    for (const panel of panels) {
       const id = panel.id;
       const placed = design.placedDesigns.filter(layer => layer.side === id);
       const key = JSON.stringify({
@@ -71,15 +84,15 @@ export function useGarment(design) {
       });
       const prev = prevPanelState.current[id];
       const artworkChanged = placed.length > 0 && prev?.images !== artwork.images;
-      if (!prev || prev.key !== key || artworkChanged) {
-        prevPanelState.current[id] = { key, images: artwork.images };
+      if (!prev || prev.key !== key || artworkChanged || prev.canvas !== canvases[id]) {
+        prevPanelState.current[id] = { key, images: artwork.images, canvas: canvases[id] };
         paintPanel(id, design, artwork.images, canvases[id]);
         textures[id].needsUpdate = true;
         changed = true;
       }
     }
     if (changed) setVersion(v => v + 1);
-  }, [design, artwork.images, artwork.loading, canvases, textures]);
+  }, [design, artwork.images, artwork.loading, canvases, textures, panels]);
   useEffect(() => {
     const disposeMap = pendingDispose.current;
     const timer = disposeMap.get(textures);
@@ -108,6 +121,6 @@ export function useGarment(design) {
       }, 0));
     };
   }, [meshes]);
-  return { meshes, masks, canvases, textures, version, trimColor: design.trimColor, loading: artwork.loading, error: artwork.error };
+  return { meshes, masks, canvases, textures, framing, version, clothingType: design.clothingType, panelColors: design.panelColors, scale: legacy ? 2 : 1, offset: legacy ? [0, -1.287, 0] : [0, 0, 0], trimColor: design.trimColor, loading: artwork.loading, error: artwork.error };
 }
 useGLTF.preload('/models/t_shirt.glb');

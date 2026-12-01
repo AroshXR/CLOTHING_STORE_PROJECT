@@ -1,11 +1,12 @@
 import React, { Suspense, useEffect, useReducer, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { ArrowDown, ArrowUp, Check, Layers, Plus, Redo2, ShoppingBag, Trash2, Undo2, Upload } from 'lucide-react';
 import { apiUrl } from '../../../config/api';
 import { useAuth } from '../../../AuthGuard/authGuard';
 import MediaImage from '../../MediaImage';
 import StudioWorkspace from './StudioWorkspace';
+import { designGarmentLabel, getGarment } from './garments';
 import { COLORS, PANELS, emptyDesign, historyReducer, initialHistory, loadDesign, newLayerId, panelLabel, studioPrice, updateLayer } from './design';
 import print1 from '../customizer_preset_designs/print 1.jpg';
 import print2 from '../customizer_preset_designs/print 2.jpg';
@@ -21,9 +22,13 @@ function Slider({ label, value, min, max, onChange, onEnd, suffix = '' }) {
   return <label className="studio-slider"><span>{label}<span className="studio-slider-value" aria-hidden="true">{value}{suffix}</span></span><input aria-label={label} type="range" min={min} max={max} value={value} onChange={event => onChange(Number(event.target.value))} onPointerUp={onEnd} onKeyUp={onEnd} onBlur={onEnd} /></label>;
 }
 export default function ClothingStudio() {
-  const location = useLocation(), { token, isAuthenticated } = useAuth();
-  const [history, dispatch] = useReducer(historyReducer, undefined, () => initialHistory(emptyDesign()));
+  const location = useLocation(), navigate = useNavigate(), { token, isAuthenticated } = useAuth();
+  const [history, dispatch] = useReducer(historyReducer, undefined, () => {
+    const params = new URLSearchParams(location.search);
+    return initialHistory(emptyDesign(params.get('garment'), { sleeveLength: params.get('sleeve') }));
+  });
   const design = history.present;
+  const garment = getGarment(design.clothingType), panels = PANELS.filter(item => garment.panels.includes(item.id));
   const [panel, setPanel] = useState('front'), [selectedId, setSelectedId] = useState(null), [viewMode, setViewMode] = useState(() => window.innerWidth <= 760 ? '3d' : 'split'), [colorScope, setColorScope] = useState('all');
   const [prices, setPrices] = useState(fallbackPrices), [priceState, setPriceState] = useState('loading'), [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false), [uploading, setUploading] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [savedState, setSavedState] = useState('');
@@ -49,7 +54,7 @@ export default function ClothingStudio() {
         axios.get(apiUrl('/cloth-customizer/' + source._id)).then(response => {
           dispatch({ type: 'reset', design: loadDesign(response.data.data) }); setEditingId(source._id); localStorage.removeItem('editItemData');
         }).catch(() => setError('This design could not be opened. Sign in to the account that saved it.'));
-      } else {
+      } else if (new URLSearchParams(location.search).get('resume') === 'true') {
         const draft = sessionStorage.getItem('customizer-draft');
         if (draft) { dispatch({ type: 'reset', design: loadDesign(JSON.parse(draft)) }); sessionStorage.removeItem('customizer-draft'); }
       }
@@ -71,7 +76,7 @@ export default function ClothingStudio() {
     change(current => ({ ...current, lettering: [...current.lettering, layer] })); setSelectedId(layer.layerId); setError('');
   }
   function setColor(color) {
-    change(current => colorScope === 'all' ? { ...current, color, panelColors: Object.fromEntries(PANELS.map(item => [item.id, color])), trimColor: color } : colorScope === 'trim' ? { ...current, trimColor: color } : { ...current, panelColors: { ...current.panelColors, [panel]: color } }, 'color');
+    change(current => colorScope === 'all' ? { ...current, color, panelColors: Object.fromEntries(panels.map(item => [item.id, color])), trimColor: color } : colorScope === 'trim' ? { ...current, trimColor: color } : { ...current, panelColors: { ...current.panelColors, [panel]: color } }, 'color');
   }
   const activeColor = colorScope === 'all' ? design.color : colorScope === 'trim' ? design.trimColor : design.panelColors[panel];
   function removeLayer(id) {
@@ -98,7 +103,7 @@ export default function ClothingStudio() {
   async function save() {
     if (!isAuthenticated() || !token) { setError('Sign in to save your design to the cart.'); return; }
     if (design.lettering.some(layer => !layer.text.trim())) { setError('Add a message to each text layer, or remove the empty layer.'); return; }
-    const payload = Object.fromEntries(['designVersion','clothingType','nickname','color','panelColors','trimColor','placedDesigns','lettering','size','quantity'].map(key => [key, design[key]]));
+    const payload = Object.fromEntries(['designVersion','clothingType','sleeveLength','nickname','color','panelColors','trimColor','placedDesigns','lettering','size','quantity'].filter(key => design[key] !== undefined).map(key => [key, design[key]]));
     setSaving(true); setError(''); setNotice('');
     try {
       const response = editingId ? await axios.put(apiUrl('/cloth-customizer/' + editingId), { ...payload, inCart: true }) : await axios.post(apiUrl('/cloth-customizer'), payload);
@@ -108,19 +113,20 @@ export default function ClothingStudio() {
   }
   function newDesign() {
     if (!window.confirm('Start a new design? Unsaved changes will be cleared. Designs already in your cart will remain there.')) return;
-    dispatch({ type: 'reset', design: emptyDesign() }); setEditingId(null); setSelectedId(null); setSavedState(''); setError(''); setNotice(''); setPanel('front');
+    sessionStorage.removeItem('customizer-draft'); navigate('/customizer');
   }
   return <div className="custom-studio" onKeyDown={event => {
     if (['INPUT','SELECT','TEXTAREA'].includes(event.target.tagName) || !(event.ctrlKey || event.metaKey)) return;
     if (event.key.toLowerCase() === 'z') { event.preventDefault(); dispatch({ type: event.shiftKey ? 'redo' : 'undo' }); }
   }}>
-    <header className="studio-header"><div><span className="studio-eyebrow">YOUR IDEAS. YOUR EVERYDAY WEAR.</span><h1>Make it yours.</h1><p>A T-shirt with your point of view. Create it, turn it, wear it.</p></div><div className="studio-header-actions"><button onClick={newDesign}>New design</button><Link to="/orderManagement" className="ui-button"><ShoppingBag size={17} /> Your cart</Link></div></header>
-    <div className="studio-toolbar"><div className="studio-segment" aria-label="Garment panel">{PANELS.map(item => <button key={item.id} aria-pressed={panel === item.id} onClick={() => choosePanel(item.id)}>{item.label}{layers.some(layer => layer.side === item.id) && <span className="studio-panel-mark" />}</button>)}</div>
+    <header className="studio-header"><div><span className="studio-eyebrow">{designGarmentLabel(design).toUpperCase()} · CUSTOMIZER STUDIO</span><h1>Make it yours.</h1><p>Your colours, artwork and message. Create it, turn it, wear it.</p></div><div className="studio-header-actions"><button onClick={newDesign}>Choose another garment</button><Link to="/orderManagement" className="ui-button"><ShoppingBag size={17} /> Your cart</Link></div></header>
+    <div className="studio-toolbar"><div className="studio-segment" aria-label="Garment panel">{panels.map(item => <button key={item.id} aria-pressed={panel === item.id} onClick={() => choosePanel(item.id)}>{item.label}{layers.some(layer => layer.side === item.id) && <span className="studio-panel-mark" />}</button>)}</div>
       <div className="studio-toolbar-end"><div className="studio-segment" aria-label="Preview layout">{[{ id: '3d', label: '3D' }, { id: 'split', label: 'Split' }, { id: 'layout', label: 'Layout' }].map(view => <button key={view.id} aria-pressed={viewMode === view.id} onClick={() => setViewMode(view.id)}>{view.label}</button>)}</div><button aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!history.past.length} onClick={() => dispatch({ type: 'undo' })}><Undo2 size={17} /></button><button aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!history.future.length} onClick={() => dispatch({ type: 'redo' })}><Redo2 size={17} /></button></div>
     </div>
     <div className="studio-grid"><aside className="studio-controls" aria-label="Design tools">
-      <section className="studio-card"><div className="studio-section-title"><h2>01 <span>Garment colours</span></h2><span className="studio-caption">T-SHIRT</span></div>
-        <label className="studio-field">Apply colour to<select value={colorScope} onChange={event => { setColorScope(event.target.value); end(); }}><option value="all">Whole garment</option><option value="panel">{panelLabel(panel)} only</option><option value="trim">Collar &amp; cuffs</option></select></label>
+      <section className="studio-card"><div className="studio-section-title"><h2>01 <span>Garment colours</span></h2><span className="studio-caption">{garment.label}</span></div>
+        {design.clothingType === 'shirt' && <fieldset className="studio-sleeve-options"><legend>Sleeve length</legend><div className="studio-segment" aria-label="Sleeve length">{['short', 'long'].map(length => <button type="button" key={length} aria-pressed={design.sleeveLength === length} onClick={() => change(current => ({ ...current, sleeveLength: length }))}>{length === 'short' ? 'Short sleeve' : 'Long sleeve'}</button>)}</div></fieldset>}
+        <label className="studio-field">Apply colour to<select value={colorScope} onChange={event => { setColorScope(event.target.value); end(); }}><option value="all">Whole garment</option><option value="panel">{panelLabel(panel)} only</option><option value="trim">{garment.trim}</option></select></label>
         <div className="studio-palette">{COLORS.map(color => <button key={color} className="studio-swatch" style={{ backgroundColor: color }} aria-label={'Colour ' + color} aria-pressed={activeColor === color} onClick={() => { setColor(color); end(); }}>{activeColor === color && <Check size={15} color={['#f5f5f5','#fff176'].includes(color) ? '#182231' : '#fff'} />}</button>)}</div>
         <label className="studio-custom-colour"><input type="color" value={activeColor} onChange={event => setColor(event.target.value)} onBlur={end} /><span>Custom colour</span><code>{activeColor.toUpperCase()}</code></label>
       </section>
@@ -144,9 +150,9 @@ export default function ClothingStudio() {
         </div>}
       </section>
     </aside><div className="studio-preview-column"><Suspense fallback={<div className="studio-loading" role="status">Preparing your design studio…</div>}><StudioWorkspace design={design} panel={panel} selected={selected} viewMode={viewMode} onMove={position => patchLayer({ position }, 'drag')} onEnd={end} /></Suspense>
-      <section className="studio-order studio-card" aria-label="Design and order details"><div className="studio-order-fields"><label className="studio-field">Name your design<input value={design.nickname} maxLength={50} placeholder="My next favourite tee" onChange={event => change(current => ({ ...current, nickname: event.target.value }), 'nickname')} onBlur={end} /></label><label className="studio-field">Size<select value={design.size} onChange={event => change(current => ({ ...current, size: event.target.value }))}>{['S','M','L','XL','XXL'].map(size => <option key={size}>{size}</option>)}</select></label><label className="studio-field">Quantity<input type="number" min={1} max={999} step={1} value={design.quantity} onChange={event => { const quantity = Number(event.target.value); if (Number.isInteger(quantity) && quantity >= 1 && quantity <= 999) change(current => ({ ...current, quantity }), 'quantity'); }} onBlur={end} /></label></div>
+      <section className="studio-order studio-card" aria-label="Design and order details"><div className="studio-order-fields"><label className="studio-field">Name your design<input value={design.nickname} maxLength={50} placeholder={'My custom ' + garment.label.toLowerCase()} onChange={event => change(current => ({ ...current, nickname: event.target.value }), 'nickname')} onBlur={end} /></label><label className="studio-field">Size<select value={design.size} onChange={event => change(current => ({ ...current, size: event.target.value }))}>{['S','M','L','XL','XXL'].map(size => <option key={size}>{size}</option>)}</select></label><label className="studio-field">Quantity<input type="number" min={1} max={999} step={1} value={design.quantity} onChange={event => { const quantity = Number(event.target.value); if (Number.isInteger(quantity) && quantity >= 1 && quantity <= 999) change(current => ({ ...current, quantity }), 'quantity'); }} onBlur={end} /></label></div>
         <div className="studio-price-breakdown"><span>Base {money(price.base)}</span><span>Size {money(price.size)}</span><span>Artwork {money(price.artwork)}</span>{price.text > 0 && <span>Text {money(price.text)}</span>}<small>Artwork is priced per layer. Final price is checked when saved.</small></div>
-        <div className="studio-checkout-row"><div><span className="studio-help">{design.quantity} {design.quantity === 1 ? 'T-shirt' : 'T-shirts'} · {priceState === 'ready' ? 'Design total' : 'Estimated total'}</span><strong className="studio-total">{money(price.total)}</strong></div>{token ? <button className="studio-primary" disabled={saving || uploading} onClick={save}><ShoppingBag size={18} />{saving ? 'Saving…' : editingId ? 'Update in cart' : 'Save to cart'}</button> : <Link className="studio-primary" to="/login" onClick={() => sessionStorage.setItem('customizer-draft', JSON.stringify(design))}>Sign in to save</Link>}</div>
+        <div className="studio-checkout-row"><div><span className="studio-help">{design.quantity} {design.quantity === 1 ? garment.label : garment.plural} · {priceState === 'ready' ? 'Design total' : 'Estimated total'}</span><strong className="studio-total">{money(price.total)}</strong></div>{token ? <button className="studio-primary" disabled={saving || uploading} onClick={save}><ShoppingBag size={18} />{saving ? 'Saving…' : editingId ? 'Update in cart' : 'Save to cart'}</button> : <Link className="studio-primary" to="/login" onClick={() => sessionStorage.setItem('customizer-draft', JSON.stringify(design))}>Sign in to save</Link>}</div>
         {priceState === 'estimate' && <p className="studio-help">Live pricing is temporarily unavailable. These are estimates.</p>}
         {error && <p className="studio-error" role="alert">{error}</p>}{notice && <p className="studio-success" role="status"><Check size={16} />{savedState === JSON.stringify(design) ? notice : 'You have changes to save.'} <Link to="/orderManagement">View cart</Link></p>}
       </section><p className="studio-footnote">Your original presets. Your own artwork. A design that belongs to you.</p>
