@@ -3,6 +3,7 @@ const HttpError = require('../utils/HttpError');
 const { defaultPrices, shippingPrices, taxRate, giftWrapPrice } = require('../config/commerce');
 const { canonicalStudio, number } = require('./studioDesign');
 const { garments, garmentTypes } = require('../config/garments');
+const { getPatternPreset, withPatternPresets } = require('../config/patternPresets');
 
 const money = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 const quantity = value => {
@@ -21,7 +22,7 @@ const priceValue = value => {
 async function getPrices(session) {
   const query = CustomizerPrices.findOne().sort({ lastUpdated: -1 }).lean();
   if (session) query.session(session);
-  return (await query) || defaultPrices;
+  return withPatternPresets((await query) || defaultPrices);
 }
 
 const PRESET_ARTWORK_PATH = /^\/(?:static\/media|assets|src\/Components\/clothing-customizer\/customizer_preset_designs)\/[^/]+\.(png|jpe?g|gif|webp)$/i;
@@ -38,7 +39,8 @@ function artwork(input, prices) {
   if (uploaded && !/^\/uploads\/image-[\w.-]+\.(png|jpe?g|gif|webp)$/i.test(url.pathname)) {
     throw new HttpError(400, 'Upload your artwork using the image uploader');
   }
-  if (!uploaded && !PRESET_ARTWORK_PATH.test(url.pathname)) {
+  const pattern = uploaded ? null : getPatternPreset(preset.id);
+  if (!uploaded && (pattern ? url.pathname !== pattern.preview : !PRESET_ARTWORK_PATH.test(url.pathname))) {
     throw new HttpError(400, 'Invalid preset artwork');
   }
   if (!preview) throw new HttpError(400, 'Artwork preview is required');
@@ -47,7 +49,7 @@ function artwork(input, prices) {
   if (!Number.isFinite(size) || size <= 0 || size > 1000 || !Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 100 || Math.abs(y) > 100) {
     throw new HttpError(400, 'Invalid artwork placement');
   }
-  const mode = input.mode || 'graphic';
+  const mode = input.mode || pattern?.mode || 'graphic';
   if (!['graphic', 'repeat', 'half-left', 'half-right'].includes(mode)) throw new HttpError(400, 'Invalid artwork style');
   return {
     id: uploaded ? String(input.id || 'custom-image').slice(0, 100) : String(preset.id),
@@ -60,6 +62,7 @@ function artwork(input, prices) {
 }
 
 function priceCustomization(input, prices = defaultPrices) {
+  prices = withPatternPresets(prices);
   const clothingType = input.clothingType || 'tshirt';
   if (!garmentTypes.includes(clothingType)) throw new HttpError(400, 'Unsupported clothing type');
   const sleeveLength = input.sleeveLength ?? 'short';

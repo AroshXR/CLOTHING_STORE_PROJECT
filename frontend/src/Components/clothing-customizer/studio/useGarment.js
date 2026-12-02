@@ -7,7 +7,7 @@ import { useAuth } from '../../../AuthGuard/authGuard';
 import { PANELS } from './design';
 import { garmentPanels } from './garments';
 import { createGarmentMeshes } from './garmentGeometry';
-import { paintPanel, panelGeometry, panelMask, WIDTH, HEIGHT } from './paint';
+import { paintPanel, panelGeometry, panelMask, panelSize } from './paint';
 
 const parts = { Object_6: 'trim', Object_8: 'trim', ChestDesignFace: 'front', Object_10: 'front', Object_11: 'front', Object_12: 'front', Object_14: 'back', Object_15: 'back', Object_16: 'back', Object_18: 'leftSleeve', Object_20: 'rightSleeve' };
 function useArtwork(design) {
@@ -52,17 +52,25 @@ export function useGarment(design) {
       bounds.translate(new THREE.Vector3(0, -1.287, 0));
       bounds.min.multiplyScalar(2); bounds.max.multiplyScalar(2);
     }
-    return { center: bounds.getCenter(new THREE.Vector3()).toArray(), size: bounds.getSize(new THREE.Vector3()).toArray() };
+    const detailFraming = {};
+    for (const panel of ['hood', 'brim', 'band']) {
+      const panelBounds = new THREE.Box3();
+      meshes.filter(mesh => mesh.panel === panel).forEach(({ geometry }) => panelBounds.union(geometry.boundingBox));
+      if (!panelBounds.isEmpty()) detailFraming[panel] = { center: panelBounds.getCenter(new THREE.Vector3()).toArray(), size: panelBounds.getSize(new THREE.Vector3()).toArray() };
+    }
+    return { center: bounds.getCenter(new THREE.Vector3()).toArray(), size: bounds.getSize(new THREE.Vector3()).toArray(),
+      ...detailFraming };
   }, [meshes, legacy]);
-  const masks = useMemo(() => Object.fromEntries(panels.map(panel => [panel.id, panelMask(meshes, panel.id)])), [meshes, panels]);
+  const masks = useMemo(() => Object.fromEntries(panels.map(panel => [panel.id, panelMask(meshes, panel.id, design.clothingType)])), [meshes, panels, design.clothingType]);
   const artwork = useArtwork(design);
   const { canvases, textures } = useMemo(() => {
     const nextCanvases = {};
     const nextTextures = {};
     for (const panel of panels) {
       const canvas = document.createElement('canvas');
-      canvas.width = WIDTH;
-      canvas.height = HEIGHT;
+      const dimensions = panelSize(panel.id, design.clothingType);
+      canvas.width = dimensions.width;
+      canvas.height = dimensions.height;
       const texture = new THREE.CanvasTexture(canvas);
       texture.flipY = false;
       texture.colorSpace = THREE.SRGBColorSpace;
@@ -72,7 +80,7 @@ export function useGarment(design) {
       nextTextures[panel.id] = texture;
     }
     return { canvases: nextCanvases, textures: nextTextures };
-  }, [panels]);
+  }, [panels, design.clothingType]);
   const [version, setVersion] = useState(0);
   const prevPanelState = useRef({});
   const pendingDispose = useRef(new WeakMap());

@@ -5,6 +5,7 @@ router.use(protect);
 router.get('/', adminOnly, ctrl.getAllUsers);
 router.post('/', adminOnly, ctrl.addUsers);
 router.get('/me', ctrl.getCurrentUser);
+router.patch('/me/preferences', ctrl.updatePreferences);
 router.put('/me', ctrl.updateCurrentUser);
 router.delete('/me', ctrl.deleteCurrentUser);
 router.post('/:id/identity/submit', selfOrAdmin, ctrl.submitIdentityVerification);

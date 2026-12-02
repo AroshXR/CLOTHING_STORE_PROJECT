@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../AuthGuard/authGuard';
+import AccountPage from '../Editorial/AccountPage';
 
 
 import './UserAccount.css';
@@ -362,40 +363,8 @@ const UserAccount = () => {
     }
 
     return (
-        <div className="user-account-page">
-            
+        <AccountPage className="user-account-page" title="Account settings." description="Your details, notifications, orders and bookings, all in one place." actions={unreadCount > 0 && <span className="header-notification-indicator"><UIIcon className="bx bx-bell" /> {unreadCount} unread notification{unreadCount > 1 ? 's' : ''}</span>}>
             <section className="user-account-content">
-                <header className="user-account-header">
-                    <div>
-                        <h1>
-                            <UIIcon className="bx bx-user-circle"></UIIcon> Your Account
-                            {unreadCount > 0 && (
-                                <span className="header-notification-indicator">
-                                    <UIIcon className="bx bx-bell"></UIIcon> {unreadCount} new notification{unreadCount > 1 ? 's' : ''}
-                                </span>
-                            )}
-                        </h1>
-                    </div>
-                    <div className="header-nav-actions">
-                        <button
-                            type="button"
-                            className="header-nav-btn secondary"
-                            onClick={() => navigate(-1)}
-                        >
-                            <UIIcon className="bx bx-arrow-back"></UIIcon> Back
-                        </button>
-                        <button
-                            type="button"
-                            className="header-nav-btn primary"
-                            onClick={() => navigate(currentUser?.type === 'Admin' ? '/admin-hub' : '/userHome')}
-                        >
-                            Next <UIIcon className="bx bx-arrow-forward"></UIIcon>
-                        </button>
-                    </div>
-                    {/* identity status badge removed */}
-                </header>
-                <p className="account-subtitle">Manage your profile and notifications.</p>
-
                 {profileLoading ? (
                     <section className="panel">
                         <p>Loading your profile...</p>
@@ -453,9 +422,8 @@ const UserAccount = () => {
                                 <input type="text" value={profile?.type || ''} disabled />
                             </label>
                             {/* identity submission info removed */}
-                            {profileMessage && <p className="form-feedback success">{profileMessage}</p>}
-                            {profileError && <p className="form-feedback error">{profileError}</p>}
-                            <br />
+                            {profileMessage && <p role="status" className="form-feedback success">{profileMessage}</p>}
+                            {profileError && <p role="alert" className="form-feedback error">{profileError}</p>}
                             <div className="form-actions">
                                 <button type="submit" className="primary-btn" disabled={saveInProgress}>
                                     {saveInProgress ? 'Saving...' : 'Save Changes'}
@@ -711,7 +679,7 @@ const UserAccount = () => {
                 </section>
             </section>
             
-        </div>
+        </AccountPage>
     );
 };
 

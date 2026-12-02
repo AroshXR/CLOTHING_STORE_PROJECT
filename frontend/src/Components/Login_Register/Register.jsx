@@ -3,13 +3,15 @@ import MediaImage from '../MediaImage';
 ﻿import React, { useState } from 'react';
 import './LoginPage.css';
 import regImage from '../images/register-img.jpg';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import PasswordField from './PasswordField';
 
-
+const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 
 function RegisterPage() {
     const history = useNavigate();
+    const location = useLocation();
 
     const [user, setUser] = useState({
         username: '',
@@ -71,7 +73,6 @@ function RegisterPage() {
             passwordsMatch
         });
 
-        const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
         if (!passwordRegex.test(user.password)) {
             setError(
                 'Password must have at least 8 characters, including 1 uppercase letter, 1 lowercase letter, and 1 number.'
@@ -99,7 +100,7 @@ function RegisterPage() {
 
             if (result.status === 'ok') {
                 alert('Registration successful! Please login with your new account.');
-                history('/login');
+                history('/login', { state: location.state });
             } else {
                 setError(result.message || 'Registration failed');
             }
@@ -126,11 +127,6 @@ function RegisterPage() {
                     <h2>Register</h2>
 
 
-                    {error && (
-                        <div className="error-message-container">
-                            <small className="error-message">{error}</small>
-                        </div>
-                    )}
                     <form onSubmit={handleSubmit}>
                         <div className="form-group">
                             <label htmlFor="userType">Registering as:</label>
@@ -150,29 +146,18 @@ function RegisterPage() {
                             <label htmlFor="email">Email:</label>
                             <input type="email" id="email" name="email" value={user.email} onChange={handleChange} required />
                         </div>
-                        <div className="form-group">
-                            <label htmlFor="password">Password:</label>
-                            <input type="password" id="password" name="password" value={user.password} onChange={handleChange} required />
-                        </div>
-                        <div className="form-group">
-                            <label htmlFor="confirmPassword">Confirm Password:</label>
-                            <input
-                                type="password"
-                                id="confirmPassword"
-                                name="confirmPassword"
-                                value={user.confirmPassword}
-                                onChange={handleChange}
-                                required
-                            />
-                            {!passwordsMatch && user.confirmPassword && (
-                                <small className="error-message">Passwords do not match</small>
-                            )}
-                        </div>
+                        <PasswordField id="password" name="password" label="Password:" value={user.password}
+                            onChange={handleChange} autoComplete="new-password" error={error}
+                            invalid={Boolean(error) && !passwordRegex.test(user.password)} />
+                        <PasswordField id="confirmPassword" name="confirmPassword" label="Confirm Password:"
+                            value={user.confirmPassword} onChange={handleChange} autoComplete="new-password"
+                            error={!passwordsMatch && user.confirmPassword ? 'Passwords do not match' : ''}
+                            invalid={!passwordsMatch && Boolean(user.confirmPassword)} />
                         <button type="submit" disabled={!passwordsMatch || isSubmitting}>
                             {isSubmitting ? 'Registering...' : 'Register'}
                         </button>
                         <small className="register-link" >
-                            Already have an account? <a href="/login">Login here</a>
+                            Already have an account? <Link to="/login" state={location.state}>Login here</Link>
                         </small>
                     </form>
                 </div>

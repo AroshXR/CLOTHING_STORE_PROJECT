@@ -129,16 +129,17 @@ function bucketBrim(phi, t, underside = false) {
 export function createHatMeshes(type) {
   if (type !== 'cap' && type !== 'bucket-hat') return [];
   const meshes = [];
-  const add = (name, panel, geometry, material) => meshes.push({ name, panel, geometry, ...(material ? { material } : {}) });
-  const detail = (name, geometry, material = 'stitch') => add(name, 'trim', geometry, material);
+  const add = (name, panel, geometry, material, extra = {}) => meshes.push({ name, panel, geometry, ...(material ? { material } : {}), ...extra });
+  const detail = (name, geometry, material = 'stitch', colorPanel) => add(name, 'trim', geometry, material, { colorPanel });
   const cap = type === 'cap';
   const crownPoint = cap ? capPoint : bucketPoint;
   const halfWidth = cap ? .432 : .414;
   const top = cap ? .455 : .297, bottom = cap ? -.131 : -.114;
+  const bandStart = cap ? .87 : .73;
   for (const side of ['front', 'back']) {
     const start = side === 'front' ? -Math.PI / 2 : Math.PI / 2;
     add(type + '-crown-' + side, side,
-      surface((u, v) => crownPoint(start + u * Math.PI, v), 72, cap ? 48 : 40, {
+      surface((u, v) => crownPoint(start + u * Math.PI, v * bandStart), 72, cap ? 48 : 40, {
         reverse: true,
         project: point => [clamp(side === 'back' ? 1 - (point[0] + halfWidth) / (halfWidth * 2)
           : (point[0] + halfWidth) / (halfWidth * 2)), clamp((top - point[1]) / (top - bottom))]
@@ -149,38 +150,39 @@ export function createHatMeshes(type) {
   if (cap) {
     // A bill is a broad forward-only sewn crescent, with its own thin underside
     // and a cupped cross-section rather than a circular disk around the crown.
-    detail('cap-bill-upper', surface(capBill, 72, 24, { reverse: true }), 'fabric');
-    detail('cap-bill-under', surface((u, v) => capBill(u, v, true), 72, 24), 'lining');
+    add('cap-bill-upper', 'brim', surface(capBill, 72, 24, { reverse: true,
+      project: ([x, _y, z]) => [clamp(.5 + x / .98), clamp((z - .06) / .735)] }), 'fabric');
+    detail('cap-bill-under', surface((u, v) => capBill(u, v, true), 72, 24), 'lining', 'brim');
     detail('cap-bill-edge', surface((u, v) => {
       const point = capBill(u, 1); return [point[0], point[1] - .008 * v, point[2]];
-    }, 72, 2), 'fabric');
+    }, 72, 2), 'fabric', 'brim');
     for (let row = 0; row < 7; row++) {
       const t = .26 + row * .105;
       detail('cap-bill-stitch-' + row, stitchedPath(u => {
         const p = capBill(u, t); return [p[0], p[1] + .0018, p[2]];
-      }, { segments: 128, radius: .00075 }));
+      }, { segments: 128, radius: .00075 }), 'stitch', 'brim');
     }
     for (let seam = 0; seam < 6; seam++) {
       const phi = seam * Math.PI / 3;
       for (const sign of [-1, 1]) detail('cap-panel-stitch-' + seam + '-' + sign, stitchedPath(v => {
-        const p = capPoint(phi + sign * .011, .035 + v * .945), n = capNormal(phi, .035 + v * .945);
+        const p = capPoint(phi + sign * .011, .035 + v * .825), n = capNormal(phi, .035 + v * .825);
         return vector(p).addScaledVector(n, .0015).toArray();
       }, { segments: 96, radius: .00075 }));
       // The narrow sewn ridge between adjacent crown panels remains the
       // chosen garment colour, with two rows of topstitching alongside it.
       detail('cap-panel-seam-' + seam, pathGeometry(v => {
-        const p = capPoint(phi, .025 + v * .96), n = capNormal(phi, .025 + v * .96);
+        const p = capPoint(phi, .025 + v * .84), n = capNormal(phi, .025 + v * .84);
         return vector(p).addScaledVector(n, .0008).toArray();
       }, { segments: 64, radius: .0012 }), 'fabric');
     }
-    detail('cap-bottom-binding', surface((u, v) => {
-      const phi = u * TAU, p = capPoint(phi, .976 + v * .024);
+    add('cap-bottom-binding', 'band', surface((u, v) => {
+      const phi = (u - .5) * TAU, p = capPoint(phi, bandStart + v * (1 - bandStart));
       const n = capNormal(phi, .985); return vector(p).addScaledVector(n, .001).toArray();
     }, 120, 3, { reverse: true }), 'fabric');
     detail('cap-bottom-stitch', stitchedPath(u => {
       const phi = u * TAU, p = capPoint(phi, .972), n = capNormal(phi, .972);
       return vector(p).addScaledVector(n, .0019).toArray();
-    }, { segments: 160, closed: true }));
+    }, { segments: 160, closed: true }), 'stitch', 'band');
     const button = new THREE.SphereGeometry(.027, 24, 12);
     button.scale(1, .48, 1); button.translate(0, .461, 0);
     detail('cap-covered-top-button', button, 'button');
@@ -200,7 +202,7 @@ export function createHatMeshes(type) {
     detail('cap-adjustment-strap', surface((u, v) => {
       const phi = Math.PI - .37 + .74 * u;
       return [.397 * Math.sin(phi), -.128 + .033 * v, .397 * Math.cos(phi)];
-    }, 32, 4), 'fabric');
+    }, 32, 4), 'fabric', 'band');
     const keeper = new THREE.BoxGeometry(.011, .039, .012);
     keeper.translate(-.092, -.111, -.387);
     detail('cap-strap-keeper', keeper, 'button');
@@ -220,27 +222,28 @@ export function createHatMeshes(type) {
     const phi = u * TAU, p = bucketPoint(phi, .019);
     return [p[0] * 1.003, p[1], p[2] * 1.003];
   }, { segments: 160, closed: true }));
-  detail('bucket-lower-band', surface((u, v) => {
-    const p = bucketPoint(u * TAU, .73 + .245 * v);
+  add('bucket-lower-band', 'band', surface((u, v) => {
+    const p = bucketPoint((u - .5) * TAU, bandStart + (1 - bandStart) * v);
     return [p[0] * 1.0025, p[1], p[2] * 1.0025];
   }, 120, 10, { reverse: true }), 'fabric');
   for (const bandT of [.735, .963]) detail('bucket-band-stitch-' + bandT, stitchedPath(u => {
     const p = bucketPoint(u * TAU, bandT);
     return [p[0] * 1.005, p[1], p[2] * 1.005];
-  }, { segments: 160, closed: true }));
-  detail('bucket-brim-upper', surface((u, v) => bucketBrim(u * TAU, v), 144, 24, { reverse: true }), 'fabric');
-  detail('bucket-brim-under', surface((u, v) => bucketBrim(u * TAU, v, true), 144, 24), 'lining');
+  }, { segments: 160, closed: true }), 'stitch', 'band');
+  add('bucket-brim-upper', 'brim', surface((u, v) => bucketBrim(u * TAU, v), 144, 24, { reverse: true,
+    project: ([x, _y, z]) => [clamp(.5 + x / 1.2), clamp(.5 + z / 1.2)] }), 'fabric');
+  detail('bucket-brim-under', surface((u, v) => bucketBrim(u * TAU, v, true), 144, 24), 'lining', 'brim');
   detail('bucket-brim-binding', pathGeometry(u => bucketBrim(u * TAU, 1),
-    { segments: 160, radius: .0032, closed: true }), 'fabric');
+    { segments: 160, radius: .0032, closed: true }), 'fabric', 'brim');
   for (let row = 0; row < 6; row++) {
     const t = .16 + row * .157;
     detail('bucket-brim-stitch-' + row, stitchedPath(u => {
       const p = bucketBrim(u * TAU, t);
       return [p[0], p[1] + .0017, p[2]];
-    }, { segments: 192, closed: true, radius: .0008 }));
+    }, { segments: 192, closed: true, radius: .0008 }), 'stitch', 'brim');
   }
   for (let seam = 0; seam < 4; seam++) detail('bucket-crown-seam-' + seam, stitchedPath(v => {
-    const phi = Math.PI / 4 + seam * Math.PI / 2, p = bucketPoint(phi, .04 + .91 * v);
+    const phi = Math.PI / 4 + seam * Math.PI / 2, p = bucketPoint(phi, .04 + .68 * v);
     return [p[0] * 1.004, p[1], p[2] * 1.004];
   }, { segments: 64, radius: .00075 }));
   return meshes;

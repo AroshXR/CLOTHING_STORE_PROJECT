@@ -11,5 +11,9 @@ const garments = {
 };
 const garmentTypes = Object.keys(garments);
 const basePrices = Object.fromEntries(garmentTypes.map(type => [type, 25]));
-const garmentPanels = type => garments[type]?.sleeves ? ['front', 'back', 'leftSleeve', 'rightSleeve'] : ['front', 'back'];
+const garmentPanels = type => {
+  const panels = garments[type]?.sleeves ? ['front', 'back', 'leftSleeve', 'rightSleeve'] : ['front', 'back'];
+  if (type === 'cap' || type === 'bucket-hat') return [...panels, 'brim', 'band'];
+  return type === 'hoodie' ? [...panels, 'hood'] : panels;
+};
 module.exports = { garments, garmentTypes, basePrices, garmentPanels };

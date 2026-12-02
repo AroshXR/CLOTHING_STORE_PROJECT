@@ -6,16 +6,19 @@ import { Download, RotateCcw } from 'lucide-react';
 import { useGarment } from './useGarment';
 import Garment from './Garment';
 import PrintLayout from './PrintLayout';
+import { panelLabel } from './design';
 function Camera({ view, reset, framing, clothingType }) {
   const { camera, size } = useThree();
   const controls = useRef();
   useEffect(() => {
-    const hat = ['cap', 'bucket-hat'].includes(clothingType), elevation = hat ? .8 : .2;
-    const direction = new Vector3(...(view === 'back' ? [0, elevation, -3] : view === 'angle' ? [2.1, hat ? .95 : .5, 2.8] : view === 'leftSleeve' ? [3, .2, .3] : view === 'rightSleeve' ? [-3, .2, .3] : [0, elevation, 3])).normalize();
-    const [width, height, depth] = framing.size;
-    const horizontal = width * Math.abs(direction.z) + depth * Math.abs(direction.x);
-    const distance = Math.max(height, horizontal / (size.width / size.height)) / (2 * Math.tan(camera.fov * Math.PI / 360)) * 1.15 + depth / 2;
-    const target = new Vector3(...framing.center);
+    const hat = ['cap', 'bucket-hat'].includes(clothingType), elevation = hat ? .8 : clothingType === 'shirt' ? .65 : .2;
+    const focus = framing[view] || framing;
+    const direction = new Vector3(...(view === 'brim' ? [0, 3.3, 1.8] : view === 'band' ? [2.4, .7, 3] : view === 'hood' ? [1.8, .35, -3] : view === 'back' ? [0, elevation, -3] : view === 'angle' ? [2.1, hat ? .95 : clothingType === 'shirt' ? .85 : .5, 2.8] : view === 'leftSleeve' ? [3, .2, .3] : view === 'rightSleeve' ? [-3, .2, .3] : [0, elevation, 3])).normalize();
+    const [width, height, depth] = focus.size;
+    const horizontal = view === 'brim' ? width : width * Math.abs(direction.z) + depth * Math.abs(direction.x);
+    const vertical = view === 'brim' ? height * Math.abs(direction.z) + depth * Math.abs(direction.y) : height;
+    const distance = Math.max(vertical, horizontal / (size.width / size.height)) / (2 * Math.tan(camera.fov * Math.PI / 360)) * 1.15 + depth / 2;
+    const target = new Vector3(...focus.center);
     camera.position.copy(target).addScaledVector(direction, distance);
     controls.current?.target.copy(target); controls.current?.update();
   }, [view, reset, camera, framing, clothingType, size.width, size.height]);
@@ -32,7 +35,7 @@ export default function StudioWorkspace({ design, panel, selected, onMove, onEnd
     } catch (_) { setDownloadError('Preview download is unavailable. Try again after the artwork has loaded.'); }
   }
   return <section className="studio-workspace" aria-label="Live design preview">
-    <div className="studio-workspace-tools"><div className="studio-segment" aria-label="Camera view">{['front','back','angle'].map(view => <button key={view} aria-pressed={cameraView === view} onClick={() => { setCameraView(view); setReset(value => value + 1); }}>{view === 'angle' ? '3/4 view' : view === 'front' ? 'Front view' : 'Back view'}</button>)}</div>
+    <div className="studio-workspace-tools"><div className="studio-segment" aria-label="Camera view">{(['hood','brim','band'].includes(panel) ? [panel,'front','back','angle'] : ['front','back','angle']).map(view => <button key={view} aria-pressed={cameraView === view} onClick={() => { setCameraView(view); setReset(value => value + 1); }}>{['hood','brim','band'].includes(view) ? panelLabel(view) + ' view' : view === 'angle' ? '3/4 view' : view === 'front' ? 'Front view' : 'Back view'}</button>)}</div>
       <div className="studio-tool-actions"><button title="Reset camera" aria-label="Reset camera" onClick={() => setReset(value => value + 1)}><RotateCcw size={16} /></button><button onClick={download} disabled={resources.loading || !!resources.error || viewMode === 'layout'}><Download size={16} /> Save preview</button></div>
     </div>
     <div className={'studio-views studio-views--' + viewMode}>

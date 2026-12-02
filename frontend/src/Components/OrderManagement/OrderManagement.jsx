@@ -81,7 +81,7 @@ export default function OrderManagement() {
     } catch (failure) { if (failure.response?.status === 401) { auth.current.logout(); navigate('/login'); } else setActionError(failure.response?.data?.message || failure.message || 'This item could not be removed.'); }
     finally { setBusy(false); }
   }
-  function edit(item) { try { localStorage.setItem('editItemData', JSON.stringify({ _id: item.sourceId })); navigate('/customizer?edit=true'); } catch (_) { setActionError('The design editor could not be opened. Please try again.'); } }
+  function edit(item) { navigate('/customizer?edit=true&id=' + encodeURIComponent(item.sourceId)); }
   function checkout() {
     if (!items.length || busy || loading || items.some(item => item.blocked)) return;
     sessionStorage.removeItem('directPurchase');

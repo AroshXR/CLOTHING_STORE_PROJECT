@@ -1,25 +1,31 @@
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { ArrowUpRight, RotateCcw } from 'lucide-react';
+import axios from 'axios';
 import { API_BASE_URL as API_ORIGIN } from '../config/api';
-import React, { useState, useEffect } from 'react'
-import Title from '../Components/pasindu/Title'
-//import { assets } from '../assets/assets'
-import OutfitCard from '../Components/pasindu/OutfitCard'
+import OutfitCard from '../Components/pasindu/OutfitCard';
+import Reveal from '../Components/Editorial/Reveal';
+import EditorialPhoto from '../Components/Editorial/EditorialPhoto';
+import '../Components/Editorial/Editorial.css';
+import '../Components/Editorial/Commerce.css';
+import './outfits.css';
 
-import axios from 'axios'
-import Reveal from '../Components/Editorial/Reveal'
+const CATEGORIES = ['Party Dresses & Suits', 'Evening Gowns', 'Cocktail Dresses', 'Wedding & Bridal Wear', "Men's Tuxedos & Suits", 'Mini Dresses', 'Maxi Dresses', 'Top', 'Skirt & Top'];
+const LOCATIONS = ['Colombo', 'Gampaha', 'Kadawatha', 'Rajagiriya'];
 
-import "./outfits.css"
-import { useLocation } from 'react-router-dom'
-
-const Outfits = () => {
-  const [input, setInput] = useState('')
-  const [filteredOutfits, setFilteredOutfits] = useState([])
-  const [selectedCategory, setSelectedCategory] = useState('')
-  const [selectedLocation, setSelectedLocation] = useState('')
-  const [priceRange, setPriceRange] = useState({ min: '', max: '' })
-  const location = useLocation()
+export default function Outfits() {
+  const location = useLocation();
+  const [input, setInput] = useState('');
+  const [filteredOutfits, setFilteredOutfits] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState(() => new URLSearchParams(location.search).get('category') || '');
+  const [selectedLocation, setSelectedLocation] = useState('');
+  const [priceRange, setPriceRange] = useState({ min: '', max: '' });
+  const [loading, setLoading] = useState(true), [error, setError] = useState(''), [attempt, setAttempt] = useState(0);
+  const currency = process.env.REACT_APP_CURRENCY || 'LKR';
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoading(true); setError('');
     const timer = setTimeout(async () => {
       try {
         const params = new URLSearchParams();
@@ -28,142 +34,53 @@ const Outfits = () => {
         if (selectedLocation) params.append('location', selectedLocation);
         if (priceRange.min) params.append('minPrice', priceRange.min);
         if (priceRange.max) params.append('maxPrice', priceRange.max);
-
-        const { data } = await axios.get(`${API_ORIGIN}/api/owner/all-outfits?${params}`, {
-          signal: controller.signal
-        });
-        if (data?.success) {
-          setFilteredOutfits(data.outfits);
-        }
-      } catch (err) {
-        if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED') {
-          console.error(err);
-        }
+        const { data } = await axios.get(`${API_ORIGIN}/api/owner/all-outfits?${params}`, { signal: controller.signal });
+        if (!data?.success || !Array.isArray(data.outfits)) throw new Error('Collection unavailable');
+        if (!controller.signal.aborted) setFilteredOutfits(data.outfits);
+      } catch (failure) {
+        if (!controller.signal.aborted && failure.code !== 'ERR_CANCELED') setError('The rental collection could not be loaded. Please try again.');
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
       }
     }, input ? 250 : 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [input, selectedCategory, selectedLocation, priceRange, attempt]);
 
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [input, selectedCategory, selectedLocation, priceRange]);
-
-  // Pick up category from query string (e.g., /Outfits?category=Evening%20Gowns)
   useEffect(() => {
-    const params = new URLSearchParams(location.search)
-    const cat = params.get('category') || ''
-    if (cat && cat !== selectedCategory) {
-      setSelectedCategory(cat)
-      // Optionally scroll to results
-      window.scrollTo(0, 0)
-    }
-  }, [location.search])
+    setSelectedCategory(new URLSearchParams(location.search).get('category') || '');
+  }, [location.search]);
 
-  const handleSearch = (e) => {
-    setInput(e.target.value);
-  };
+  function resetFilters() {
+    setInput(''); setSelectedCategory(''); setSelectedLocation(''); setPriceRange({ min: '', max: '' });
+  }
 
-  const handleCategoryChange = (e) => {
-    setSelectedCategory(e.target.value);
-  };
-
-  const handleLocationChange = (e) => {
-    setSelectedLocation(e.target.value);
-  };
-
-  const handlePriceChange = (field, value) => {
-    setPriceRange(prev => ({ ...prev, [field]: value }));
-  };
-
-  return (
-    <div className="rental-catalog">
-      
-      <div className="flex flex-col items-center bg-light max-md:px-4">
-        <Title title='Available Outfits' subTitle= 'Find Your Perfect Fit with Stunning Dresses for Every Celebration!'/>
-
-        {/* Search Bar */}
-        <div className="outfit-filters-container">
-      {/* Search Bar */}
-      <div className="search-bar">
-        <div className="search-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.35-4.35" />
-          </svg>
-        </div>
-        <input
-          onChange={handleSearch}
-          value={input}
-          type="text"
-          placeholder="Search by brand, model or features"
-          aria-label="Search rental outfits"
-          className="search-input"
-        />
-        <div className="filter-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <polygon points="22,3 2,3 10,12.46 10,19 14,21 14,12.46" />
-          </svg>
-        </div>
+  return <div className="ed-page ed-commerce rental-catalog">
+    <section className="rental-catalog-hero ed-pad">
+      <div className="ed-hero-meta"><span>Rentals / The collection</span><span>For every occasion.</span></div>
+      <div className="rental-catalog-hero__grid">
+        <Reveal><span className="ed-kicker">Find your perfect fit</span><h1>The<br />rental edit.</h1><p>Something for the celebration, the evening, the moment. Discover an outfit to rent and make the occasion your own.</p><Link to="/my-bookings" className="ed-text-link">Your bookings <ArrowUpRight size={18} /></Link></Reveal>
+        <Reveal className="rental-catalog-hero__photo ed-fold-right" delay={.12}><EditorialPhoto panel={0} eager alt="Black tailoring — rental style inspiration" /></Reveal>
       </div>
+    </section>
 
-      {/* Filters */}
-      <div className="filters-grid">
-        <select value={selectedCategory} onChange={handleCategoryChange} className="filter-select" aria-label="Rental category">
-          {selectedCategory && !['Party Dresses & Suits', 'Evening Gowns', 'Cocktail Dresses', 'Wedding & Bridal Wear', "Men's Tuxedos & Suits", 'Mini Dresses', 'Maxi Dresses', 'Top', 'Skirt & Top'].includes(selectedCategory) && <option value={selectedCategory}>{selectedCategory}</option>}
-          <option value="">All Categories</option>
-          <option value="Party Dresses & Suits">Party Dresses & Suits</option>
-          <option value="Evening Gowns">Evening Gowns</option>
-          <option value="Cocktail Dresses">Cocktail Dresses</option>
-          <option value="Wedding & Bridal Wear">Wedding & Bridal Wear</option>
-          <option value="Men's Tuxedos & Suits">Men's Tuxedos & Suits</option>
-          <option value="Mini Dresses">Mini Dresses</option>
-          <option value="Maxi Dresses">Maxi Dresses</option>
-          <option value="Top">Top</option>
-          <option value="Skirt & Top">Skirt & Top</option>
-        </select>
-
-        <select value={selectedLocation} onChange={handleLocationChange} className="filter-select" aria-label="Rental location">
-          <option value="">All Locations</option>
-          <option value="Colombo">Colombo</option>
-          <option value="Gampaha">Gampaha</option>
-          <option value="Kadawatha">Kadawatha</option>
-          <option value="Rajagiriya">Rajagiriya</option>
-        </select>
-
-        <input
-          type="number"
-          placeholder="Min Price"
-          aria-label="Minimum daily price"
-          value={priceRange.min}
-          onChange={(e) => handlePriceChange("min", e.target.value)}
-          className="price-input"
-        />
-        <input
-          type="number"
-          placeholder="Max Price"
-          aria-label="Maximum daily price"
-          value={priceRange.max}
-          onChange={(e) => handlePriceChange("max", e.target.value)}
-          className="price-input"
-        />
+    <section className="ed-shop-filters ed-pad rental-catalog-filters" aria-label="Filter rental outfits">
+      <div className="rental-catalog-filters__heading"><span className="ed-kicker">Find your next look</span><button type="button" className="ed-filter-reset" onClick={resetFilters}><RotateCcw size={13} /> Reset filters</button></div>
+      <div className="rental-catalog-filters__grid">
+        <label>Search rental outfits<input type="search" value={input} onChange={event => setInput(event.target.value)} placeholder="Brand, style or features" /></label>
+        <label>Category<select aria-label="Rental category" value={selectedCategory} onChange={event => setSelectedCategory(event.target.value)}>
+          <option value="">All categories</option>
+          {selectedCategory && !CATEGORIES.includes(selectedCategory) && <option value={selectedCategory}>{selectedCategory}</option>}
+          {CATEGORIES.map(category => <option key={category} value={category}>{category}</option>)}
+        </select></label>
+        <label>Location<select aria-label="Rental location" value={selectedLocation} onChange={event => setSelectedLocation(event.target.value)}><option value="">All locations</option>{LOCATIONS.map(city => <option key={city} value={city}>{city}</option>)}</select></label>
+        <label>Min / day ({currency})<input type="number" min="0" step="any" placeholder="No minimum" aria-label="Minimum daily price" value={priceRange.min} onChange={event => setPriceRange(current => ({ ...current, min: event.target.value }))} /></label>
+        <label>Max / day ({currency})<input type="number" min="0" step="any" placeholder="No maximum" aria-label="Maximum daily price" value={priceRange.max} onChange={event => setPriceRange(current => ({ ...current, max: event.target.value }))} /></label>
       </div>
-    </div>
-      </div>
+    </section>
 
-      <div className="">
-        <p className='text-gray-500 xl:px-20 max-w-7xl mx-auto'>Showing {filteredOutfits.length} Outfits </p>
-
-        <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 mt-4 xl:px-20 max-w-7xl mx-auto'>
-          {filteredOutfits.map((outfit, index) => (
-            <Reveal key={outfit._id} delay={Math.min(index, 5) * .05}>
-              <OutfitCard outfit={outfit}/>
-            </Reveal>
-          ))}
-        </div>
-      </div>
-      
-    </div>
-  )
+    <section className="rental-catalog-results ed-pad" aria-label="Rental outfit results" aria-busy={loading}>
+      <div className="ed-section-heading rental-catalog-results__heading"><div><span className="ed-kicker">The rental collection</span><h2>A look for<br />your moment.</h2></div><span className="ed-kicker" aria-live="polite">{loading ? 'Finding your look…' : error ? 'Collection unavailable' : `${filteredOutfits.length} ${filteredOutfits.length === 1 ? 'outfit' : 'outfits'}`}</span></div>
+      {loading ? <p className="ed-empty" role="status">Loading rental outfits…</p> : error ? <div className="ed-commerce-feedback" role="alert">{error}<button type="button" onClick={() => setAttempt(value => value + 1)}>Try again</button></div> : filteredOutfits.length ? <div className="rental-catalog-grid">{filteredOutfits.map((outfit, index) => <Reveal key={outfit._id} delay={Math.min(index, 5) * .05}><OutfitCard outfit={outfit} /></Reveal>)}</div> : <div className="rental-catalog-empty"><h3>A different look awaits.</h3><p>No outfits match these filters. Try another style, location, or daily price.</p><button type="button" className="ed-button" onClick={resetFilters}>View all outfits <ArrowUpRight size={18} /></button></div>}
+    </section>
+  </div>;
 }
-
-export default Outfits

@@ -271,6 +271,22 @@ const getCurrentUser = (request, response) => {
     return response.status(200).json({ status: "ok", user: sanitizeUser(user) });
 };
 
+// Update appearance preferences for the authenticated user
+const updatePreferences = async (request, response) => {
+    if (!request.user?._id) return response.status(401).json({ status: 'error', message: 'Not authenticated' });
+    const { theme } = request.body || {};
+    if (!['light', 'dark'].includes(theme)) return response.status(400).json({ status: 'error', message: 'Choose Light or Dark theme' });
+    try {
+        // Preferences always belong to the authenticated account; ignore submitted IDs and profile fields.
+        const user = await User.findByIdAndUpdate(request.user._id, { $set: { theme } }, { new: true, runValidators: true }).select('theme');
+        if (!user) return response.status(404).json({ status: 'error', message: 'User not found' });
+        return response.status(200).json({ status: 'ok', preferences: { theme: user.theme } });
+    } catch (error) {
+        console.error('Failed to save preferences:', error);
+        return response.status(500).json({ status: 'error', message: 'Unable to save your theme. Please try again.' });
+    }
+};
+
 // Update profile for the authenticated user
 const updateCurrentUser = async (request, response) => {
     const user = request.user;
@@ -651,4 +667,5 @@ exports.updateNotification = updateNotification;
 exports.deleteNotification = deleteNotification;
 exports.getCurrentUser = getCurrentUser;
 exports.updateCurrentUser = updateCurrentUser;
+exports.updatePreferences = updatePreferences;
 exports.deleteCurrentUser = deleteCurrentUser;

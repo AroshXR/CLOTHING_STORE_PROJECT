@@ -1,14 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../AuthGuard/authGuard';
+import { useTheme } from '../../config/theme';
+import { Moon, Sun } from 'lucide-react';
 import SiteBrand from '../SiteBrand';
+import { studioAuthState } from '../clothing-customizer/studio/studioDraft';
 import './navBar.css';
 
 const leftLinks = [['/about', 'About'], ['/outlet', 'Shop'], ['/rentalHome', 'Rentals']];
 const rightLinks = [['/customizer', 'Customizer'], ['/contact', 'Contact']];
 export default function NavBar() {
   const { currentUser, logout, isAuthenticated } = useAuth();
-  const { pathname } = useLocation(), navigate = useNavigate();
+  const { theme, changeTheme, savingTheme, themeError } = useTheme();
+  const location = useLocation(), { pathname } = location, navigate = useNavigate();
   const [open, setOpen] = useState(false), workspace = useRef(null), nav = useRef(null);
   const loggedIn = isAuthenticated(), admin = currentUser?.type === 'Admin' || currentUser?.role === 'admin';
   useEffect(() => { setOpen(false); if (workspace.current) workspace.current.open = false; }, [pathname]);
@@ -37,18 +41,25 @@ export default function NavBar() {
           {loggedIn ? <>
             {['Customer', 'Applicant'].includes(currentUser?.type) && <Link className="site-navigation__cart" to="/orderManagement">Cart</Link>}
             <details className="site-workspace" ref={workspace}>
-              <summary>Workspace <span aria-hidden="true">⌄</span></summary>
-              <nav className="site-workspace__menu" aria-label="Your workspace">
+              <summary>Account <span aria-hidden="true">⌄</span></summary>
+              <nav className="site-workspace__menu" aria-label="Your account">
                 <p>{currentUser?.username || 'Your account'}</p>
+                <Link to="/saved-designs">Saved designs</Link>
                 {admin && <><Link to="/admin-hub">Admin Hub</Link><Link to="/admin/custom-orders">Production orders</Link><Link to="/admin/site-settings">Site settings</Link></>}
                 {(currentUser?.role === 'owner' || admin) && <Link to="/owner">Rental management</Link>}
                 {currentUser?.type === 'Applicant' && <Link to="/applicant-dashboard">My applications</Link>}
                 {['Customer', 'Applicant'].includes(currentUser?.type) && <Link to="/my-bookings">My bookings</Link>}
                 <Link to="/user/account">Account settings</Link>
+                <fieldset className="site-theme-choice" disabled={savingTheme} aria-busy={savingTheme}>
+                  <legend>Appearance</legend>
+                  <div><button type="button" aria-pressed={theme === 'light'} onClick={() => changeTheme('light')}><Sun size={14} aria-hidden="true" /> Light</button><button type="button" aria-pressed={theme === 'dark'} onClick={() => changeTheme('dark')}><Moon size={14} aria-hidden="true" /> Dark</button></div>
+                  {savingTheme && <span role="status">Saving theme…</span>}
+                  {themeError && <span role="alert">{themeError}</span>}
+                </fieldset>
                 <button type="button" onClick={signOut}>Sign out</button>
               </nav>
             </details>
-          </> : <><Link to="/login" className="site-navigation__signin">Sign in</Link><Link to="/register" className="site-navigation__register">Create account</Link></>}
+          </> : <><Link to="/login" state={studioAuthState(location)} className="site-navigation__signin">Sign in</Link><Link to="/register" state={studioAuthState(location)} className="site-navigation__register">Create account</Link></>}
         </div>
       </div>
     </div>

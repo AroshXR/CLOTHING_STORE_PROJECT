@@ -4,6 +4,7 @@ import AppShell from './Components/Layout/AppShell';
 import NotFound from './Components/Layout/NotFound';
 import { AuthProvider } from './AuthGuard/authGuard';
 import { BrandingProvider } from './config/branding';
+import { ThemeProvider } from './config/theme';
 import ProtectedRoute from './AuthGuard/ProtectedRoute';
 
 const SiteSettings = lazy(() => import('./pages/admin/SiteSettings'));
@@ -13,6 +14,7 @@ const About = lazy(() => import('./Components/Editorial/About'));
 const LoginPage = lazy(() => import('./Components/Login_Register/Login'));
 const RegisterPage = lazy(() => import('./Components/Login_Register/Register'));
 const ClothCustomizer = lazy(() => import('./Components/clothing-customizer/ClothCustomizer'));
+const SavedDesigns = lazy(() => import('./Components/clothing-customizer/SavedDesigns'));
 const Career = lazy(() => import('./Components/Career/Career'));
 const ApplicantDashboard = lazy(() => import('./Components/ApplicantDashboard/ApplicantDashboard'));
 const AdminJobManagement = lazy(() => import('./Components/AdminJobManagement/AdminJobManagement'));
@@ -59,7 +61,7 @@ const AdminClothCustomizer = lazy(() => import('./Components/clothing-customizer
 
 function App() {
   return (
-    <BrandingProvider><AuthProvider><AppShell>
+    <BrandingProvider><AuthProvider><ThemeProvider><AppShell>
       <Suspense fallback={<div className="p-8 text-center" role="status">Loading…</div>}>
       <Routes>
         <Route path="/admin/site-settings" element={<ProtectedRoute allowedUserTypes="Admin"><SiteSettings /></ProtectedRoute>} />
@@ -73,6 +75,7 @@ function App() {
         <Route path="/contact" element={<Contact />} />
         <Route path="/career" element={<Career />} />
         <Route path="/customizer" element={<ClothCustomizer />} />
+        <Route path="/saved-designs" element={<ProtectedRoute allowedUserTypes={["Customer", "Applicant", "Admin"]}><SavedDesigns /></ProtectedRoute>} />
         <Route path="/outlet" element={<Outlet />} />
         <Route path="/outlet/:id" element={<OutletDetail />} />
         <Route path="/unauthorized" element={<Unauthorized />} />
@@ -300,7 +303,7 @@ function App() {
         <Route path="*" element={<NotFound />} />
       </Routes>
       </Suspense>
-    </AppShell></AuthProvider></BrandingProvider>
+    </AppShell></ThemeProvider></AuthProvider></BrandingProvider>
   );
 }
 

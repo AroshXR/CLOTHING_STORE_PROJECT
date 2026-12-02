@@ -58,3 +58,21 @@ test('checkout uses the explicit bag selection without depending on customizer l
   expect(axios.get).not.toHaveBeenCalled();
   expect(axios.post).toHaveBeenCalledWith('/payment/quote', expect.objectContaining({ items }), expect.anything());
 });
+
+test('review can return to contact details without losing values or placing an order', async () => {
+  axios.post.mockResolvedValue({ data: { data: quote } });
+  render(<MemoryRouter><PaymentManagement /></MemoryRouter>);
+  await screen.findByText('Shirt');
+  fireEvent.change(screen.getByLabelText('Delivery method'), { target: { value: 'collection' } });
+  for (const [label, value] of [['First name', 'Preview'], ['Last name', 'Customer'], ['Phone', '0771234567']]) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  await waitFor(() => expect(screen.getByText('Continue')).toBeEnabled());
+  fireEvent.click(screen.getByText('Continue')); fireEvent.click(screen.getByText('Continue'));
+  expect(screen.getByRole('list', { name: 'Checkout progress' }).querySelector('[aria-current=step]')).toHaveTextContent('Review');
+  fireEvent.click(screen.getByRole('button', { name: 'Edit contact details' }));
+  expect(screen.getByLabelText('First name')).toHaveValue('Preview');
+  expect(screen.getByLabelText('Last name')).toHaveValue('Customer');
+  expect(screen.getByLabelText('Phone')).toHaveValue('0771234567');
+  expect(axios.post.mock.calls.every(([url]) => url === '/payment/quote')).toBe(true);
+});

@@ -20,6 +20,9 @@ const customizerPricesSchema = new Schema({
         name: { type: String, required: true },
         price: { type: Number, required: true, min: 0 },
         preview: { type: String, required: true },
+        category: { type: String, enum: ['original', 'tropical', 'stripes'], default: 'original' },
+        mode: { type: String, enum: ['graphic', 'repeat'], default: 'graphic' },
+        repeat: { type: Number, min: 1, max: 10, default: 3 },
         isActive: { type: Boolean, default: true }
     }],
     

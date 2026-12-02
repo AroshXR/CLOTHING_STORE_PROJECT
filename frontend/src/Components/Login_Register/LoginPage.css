@@ -1,3 +1,13 @@
+@layer app-components {
+  .ui-page .login-container .auth-password-control{position:relative;width:100%}
+  .ui-page .login-container .auth-password-control input{display:block;width:100%;padding-inline-end:54px}
+  .ui-page .login-container .auth-password-control button.auth-password-toggle{position:absolute;inset-inline-end:1px;top:1px;bottom:1px;display:inline-flex;align-items:center;justify-content:center;width:44px;min-width:44px;min-height:0;padding:0;border:0;background:transparent;color:var(--ui-muted,#647084);border-radius:4px;box-shadow:none;transform:none}
+  .ui-page .login-container .auth-password-control button.auth-password-toggle:hover{background:transparent;color:var(--ui-text,#182231);transform:none}
+  .ui-page .login-container .auth-password-control button.auth-password-toggle:focus-visible{outline:2px solid var(--brand-accent,#182231);outline-offset:-4px}
+  .ui-page .login-container .auth-password-group small.auth-password-error{display:block;padding:0;margin:0;border:0;border-radius:0;background:transparent;color:var(--auth-password-error,#b4233a);font-size:13px;line-height:1.5;text-align:start}
+  .ui-app[data-appearance="monochrome"] .auth-password-group{--auth-password-error:#f0b1ba}
+}
+
 @layer app-legacy {
 /* Form Container */
 :where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .login-container {

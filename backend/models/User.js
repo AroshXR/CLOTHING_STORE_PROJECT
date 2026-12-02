@@ -47,6 +47,7 @@ const userSchema = new Schema({
         trim: true
     },
     image: { type: String, trim: true },
+    theme: { type: String, enum: ['light', 'dark'], default: 'light' },
     notifications: {
         type: [notificationSchema],
         default: []

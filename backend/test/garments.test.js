@@ -49,6 +49,107 @@ test('unknown garments and sleeve artwork on hats and shorts are rejected', () =
   }
 });
 
+test('hoodie hood artwork and color survive saved design reloads and edits', async () => {
+  const source = input('hoodie');
+  source.panelColors.hood = '#880e4f';
+  source.placedDesigns.push({ id: 2, layerId: 'hood-art', side: 'hood', preview: '/static/media/print2.jpg', mode: 'repeat', repeat: 5, rotation: 30, size: 60, position: { x: 17, y: -22 } });
+  const { design } = priceCustomization(source);
+  const stored = new Design({ ...design, userId: '507f1f77bcf86cd799439011' });
+  await stored.validate();
+  const reloaded = Design.hydrate(JSON.parse(JSON.stringify(stored)));
+  const { design: edited } = priceCustomization({ ...reloaded.toObject(), nickname: 'Printed hood' });
+  assert.equal(edited.panelColors.hood, '#880e4f');
+  assert.deepEqual(edited.placedDesigns.find(layer => layer.side === 'hood'), {
+    id: '2', name: defaultPrices.presetDesigns.find(preset => preset.id === 2).name,
+    price: 20, preview: '/static/media/print2.jpg', mode: 'repeat', repeat: 5, rotation: 30,
+    size: 60, position: { x: 17, y: -22 }, isCustomUpload: false, side: 'hood', layerId: 'hood-art'
+  });
+  assert.equal(edited.totalPrice, 126);
+});
+
+test('older hoodie designs retain the hood trim color until a separate hood color is chosen', () => {
+  const source = input('hoodie');
+  delete source.panelColors.hood;
+  source.trimColor = '#880e4f';
+  assert.equal(priceCustomization(source).design.panelColors.hood, '#880e4f');
+  source.panelColors.hood = '#4db6ac';
+  assert.equal(priceCustomization(source).design.panelColors.hood, '#4db6ac');
+  delete source.panelColors.hood;
+  delete source.trimColor;
+  assert.equal(priceCustomization(source).design.panelColors.hood, source.color);
+  source.trimColor = 'red';
+  assert.throws(() => priceCustomization(source), /Choose a valid panel color/);
+});
+
+test('hood artwork and hood colors are rejected for every other garment, and hood text remains unsupported', () => {
+  for (const type of garmentTypes.filter(type => type !== 'hoodie')) {
+    const artwork = input(type); artwork.placedDesigns[0].side = 'hood';
+    assert.throws(() => priceCustomization(artwork), /Invalid garment panel/);
+    const colors = input(type); colors.panelColors.hood = '#880e4f';
+    assert.throws(() => priceCustomization(colors), /Invalid panel colors/);
+  }
+  const text = input('hoodie'); text.lettering[0].side = 'hood';
+  assert.throws(() => priceCustomization(text), /front or back/);
+});
+
+test('cap and bucket hat brim and band artwork retain their saved colors and placements', async () => {
+  for (const type of ['cap', 'bucket-hat']) {
+    const source = input(type);
+    source.panelColors.brim = '#880e4f'; source.panelColors.band = '#4db6ac';
+    source.placedDesigns.push(
+      { id: 101, layerId: 'brim-art', side: 'brim', preview: '/artwork/patterns/tropical-canopy.svg', mode: 'repeat', repeat: 5, rotation: 30, size: 60, position: { x: 12, y: -23 } },
+      { id: 201, layerId: 'band-art', side: 'band', preview: '/artwork/patterns/heritage-stripes.svg', mode: 'half-right', repeat: 4, rotation: -12, size: 70, position: { x: -17, y: 8 } }
+    );
+    const { design } = priceCustomization(source);
+    const stored = new Design({ ...design, userId: '507f1f77bcf86cd799439011' });
+    await stored.validate();
+    const reloaded = Design.hydrate(JSON.parse(JSON.stringify(stored)));
+    const { design: edited } = priceCustomization({ ...reloaded.toObject(), nickname: 'Printed hat details' });
+    assert.equal(edited.panelColors.brim, '#880e4f'); assert.equal(edited.panelColors.band, '#4db6ac');
+    assert.deepEqual(edited.placedDesigns.map(layer => layer.side), ['back', 'brim', 'band']);
+    for (const side of ['brim', 'band']) {
+      const expected = source.placedDesigns.find(layer => layer.side === side), layer = edited.placedDesigns.find(layer => layer.side === side);
+      for (const key of ['layerId', 'side', 'preview', 'mode', 'repeat', 'rotation', 'size']) assert.equal(layer[key], expected[key]);
+      assert.deepEqual(layer.position, expected.position);
+      assert.equal(layer.price, 12);
+    }
+    assert.equal(edited.totalPrice, 134);
+  }
+});
+
+test('older hats inherit brim and band color from trim until those colors are chosen separately', () => {
+  for (const type of ['cap', 'bucket-hat']) {
+    const source = input(type);
+    delete source.panelColors.brim; delete source.panelColors.band;
+    source.trimColor = '#880e4f';
+    let design = priceCustomization(source).design;
+    assert.equal(design.panelColors.brim, '#880e4f'); assert.equal(design.panelColors.band, '#880e4f');
+    source.panelColors.brim = '#4db6ac';
+    design = priceCustomization(source).design;
+    assert.equal(design.panelColors.brim, '#4db6ac'); assert.equal(design.panelColors.band, '#880e4f');
+    delete source.panelColors.brim; delete source.trimColor;
+    design = priceCustomization(source).design;
+    assert.equal(design.panelColors.brim, source.color); assert.equal(design.panelColors.band, source.color);
+    source.trimColor = 'red';
+    assert.throws(() => priceCustomization(source), /Choose a valid panel color/);
+  }
+});
+
+test('brim and band panels are restricted to hats and do not permit text layers', () => {
+  for (const side of ['brim', 'band']) {
+    for (const type of garmentTypes.filter(type => !['cap', 'bucket-hat'].includes(type))) {
+      const artwork = input(type); artwork.placedDesigns[0].side = side;
+      assert.throws(() => priceCustomization(artwork), /Invalid garment panel/);
+      const colors = input(type); colors.panelColors[side] = '#880e4f';
+      assert.throws(() => priceCustomization(colors), /Invalid panel colors/);
+    }
+    for (const type of ['cap', 'bucket-hat']) {
+      const text = input(type); text.lettering[0].side = side;
+      assert.throws(() => priceCustomization(text), /front or back/);
+    }
+  }
+});
+
 test('shirt sleeve variants validate, survive model persistence, and use the shirt price', async () => {
   for (const sleeveLength of ['short', 'long']) {
     const { design } = priceCustomization({ ...input('shirt'), sleeveLength });
