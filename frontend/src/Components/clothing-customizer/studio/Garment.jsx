@@ -16,16 +16,17 @@ export default function Garment({ resources, scale = resources.scale, position =
     {resources.meshes.map(mesh => {
       const printed = !!resources.textures[mesh.panel];
       const material = mesh.material || 'fabric';
+      const hardware = material === 'metal';
       const fabric = mesh.fabric || (material === 'rib' ? 'rib' : resources.clothingType === 'hoodie' ? 'fleece' : ['cap', 'bucket-hat', 'shirt', 'shorts'].includes(resources.clothingType) ? 'woven' : 'jersey');
       const color = new Color(printed ? '#ffffff' : resources.panelColors?.[mesh.colorPanel] || resources.trimColor);
-      if (material === 'lining') color.multiplyScalar(.82);
-      if (material === 'stitch') color.multiplyScalar(.88);
+      color.multiplyScalar(mesh.shade ?? (material === 'lining' ? .82 : material === 'stitch' ? .88 : 1));
+      if (hardware) color.set('#b7b9ba');
       return <mesh key={mesh.name} geometry={mesh.geometry} castShadow={mesh.castShadow !== false} receiveShadow={mesh.receiveShadow !== false}>
         <meshPhysicalMaterial map={resources.textures[mesh.panel] || null} color={color}
-          bumpMap={material === 'button' || material === 'stitch' ? null : fabrics[fabric] || fabrics.woven}
+          bumpMap={hardware || material === 'button' || material === 'stitch' ? null : fabrics[fabric] || fabrics.woven}
           bumpScale={fabric === 'rib' ? .00065 : .0003}
-          roughness={material === 'button' ? .48 : .94} metalness={0}
-          sheen={material === 'button' ? .08 : .3} sheenRoughness={.92} sheenColor="#ffffff" side={DoubleSide} />
+          roughness={hardware ? .38 : material === 'button' ? .48 : .94} metalness={hardware ? .7 : 0}
+          sheen={hardware ? 0 : material === 'button' ? .08 : .3} sheenRoughness={.92} sheenColor="#ffffff" side={DoubleSide} />
       </mesh>;
     })}
   </group></group>;

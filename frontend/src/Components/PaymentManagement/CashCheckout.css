@@ -1,16 +1,82 @@
-@layer app-legacy {
-:where(.ui-page[data-page="checkout"]) .cash-checkout{max-width:1200px;margin:0 auto;padding:36px 24px 70px;color:#202b3c;min-height:70vh}
-:where(.ui-page[data-page="checkout"]) .cash-checkout header{margin-bottom:24px}:where(.ui-page[data-page="checkout"]) .cash-checkout h1{font-size:32px;margin:12px 0}:where(.ui-page[data-page="checkout"]) .cash-checkout h2{font-size:21px;margin:0 0 22px}
-:where(.ui-page[data-page="checkout"]) .cash-steps{display:flex;list-style:none;gap:20px;padding:0;margin:0 0 28px;color:#687386;flex-wrap:wrap}:where(.ui-page[data-page="checkout"]) .cash-steps [aria-current=step]{font-weight:700;color:#263f83}
-:where(.ui-page[data-page="checkout"]) .cash-layout{display:grid;grid-template-columns:1.3fr 1fr;align-items:start;gap:24px}:where(.ui-page[data-page="checkout"]) .cash-card{border:1px solid #dfe4ec;border-radius:12px;background:#fff;padding:26px;box-shadow:0 4px 18px #16213e08}
-:where(.ui-page[data-page="checkout"]) .cash-card p{line-height:1.6;margin:12px 0}:where(.ui-page[data-page="checkout"]) .cash-fields{display:grid;grid-template-columns:1fr 1fr;gap:18px}:where(.ui-page[data-page="checkout"]) .cash-checkout label{display:flex;flex-direction:column;gap:8px;font-weight:500;font-size:14px}
-:where(.ui-page[data-page="checkout"]) .cash-checkout input:not([type=checkbox]),
-:where(.ui-page[data-page="checkout"]) .cash-checkout select{width:100%;box-sizing:border-box;border:1px solid #bcc6d6;border-radius:6px;padding:11px 12px;font:inherit;background:white;color:#202b3c}
-:where(.ui-page[data-page="checkout"]) .cash-checkout input:focus-visible,
-:where(.ui-page[data-page="checkout"]) .cash-checkout select:focus-visible{outline:2px solid #4267bb;outline-offset:2px}:where(.ui-page[data-page="checkout"]) .cash-checkout .cash-check{display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;font-weight:400;margin-top:24px}
-:where(.ui-page[data-page="checkout"]) .cash-checkout input[type=checkbox]{width:18px;height:18px;accent-color:#263f83}:where(.ui-page[data-page="checkout"]) .cash-actions{display:flex;justify-content:space-between;gap:14px;margin-top:30px}:where(.ui-page[data-page="checkout"]) .cash-checkout button,
-:where(.ui-page[data-page="checkout"]) .cash-button{cursor:pointer;border:1px solid #cbd3e0;border-radius:6px;padding:11px 20px;font:inherit;background:white;color:#202b3c;display:inline-block;text-decoration:none}
-:where(.ui-page[data-page="checkout"]) .cash-checkout .cash-button{background:#263f83;color:white;border-color:#263f83}:where(.ui-page[data-page="checkout"]) .cash-checkout button:disabled{opacity:.5;cursor:default}:where(.ui-page[data-page="checkout"]) .cash-line{display:flex;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid #e5e9ef}:where(.ui-page[data-page="checkout"]) .cash-line img{width:54px;height:64px;object-fit:contain;border-radius:5px}:where(.ui-page[data-page="checkout"]) .cash-line div{flex:1}:where(.ui-page[data-page="checkout"]) .cash-line p{font-size:13px;margin:4px 0;color:#687386}
-:where(.ui-page[data-page="checkout"]) .cash-totals{margin:22px 0 0}:where(.ui-page[data-page="checkout"]) .cash-totals div{display:flex;justify-content:space-between;gap:20px;margin:12px 0}:where(.ui-page[data-page="checkout"]) .cash-totals dd{margin:0}:where(.ui-page[data-page="checkout"]) .cash-total{padding-top:18px;border-top:1px solid #dfe4ec;font-weight:700;font-size:18px}:where(.ui-page[data-page="checkout"]) .cash-error{border:1px solid #e0a5a5;background:#fff3f3;color:#8e2222;padding:14px;border-radius:7px}
-@media(max-width:760px){:where(.ui-page[data-page="checkout"]) .cash-layout{grid-template-columns:1fr}:where(.ui-page[data-page="checkout"]) .cash-checkout{padding:24px 16px 50px}:where(.ui-page[data-page="checkout"]) .cash-card{padding:20px}:where(.ui-page[data-page="checkout"]) .cash-fields{grid-template-columns:1fr}:where(.ui-page[data-page="checkout"]) .cash-steps{gap:12px;font-size:13px}}
+@layer app-components {
+.ui-app .ui-page[data-page="checkout"]{background:#dedcd5;--ui-text:#1b1c17;--ui-surface:#dedcd5;--ui-border:#aaa99d;--ui-canvas:#dedcd5;color-scheme:light}
+.ui-app .ui-page .cash-checkout{--checkout-paper:#dedcd5;--checkout-body:#d2d1c9;--checkout-ink:#1b1c17;--checkout-muted:#66675d;--checkout-line:#aaa99d;--brand-accent:#1b1c17;--brand-on-accent:#eee9df;background:var(--checkout-paper);color:var(--checkout-ink);color-scheme:light;width:100%;min-height:70vh}
+.cash-heading{display:flex;align-items:center;justify-content:space-between;gap:32px;padding-top:45px;padding-bottom:45px;border:0;background:transparent;box-shadow:none}
+.ui-app .ui-page .cash-heading h1{font-size:clamp(45px,6.8vw,100px);line-height:1;margin:20px 0}
+.ui-app .ui-page .cash-heading p{font-size:12px;color:var(--checkout-muted);margin:0;max-width:460px}
+.ui-app .ui-page .cash-back-link{display:inline-flex;align-items:center;justify-content:space-between;gap:24px;min-height:40px;border-bottom:1px solid currentColor;text-decoration:none;font-size:11px;color:inherit;white-space:nowrap}
+.cash-body,.cash-complete{background:var(--checkout-body);padding-top:32px;padding-bottom:70px}
+.cash-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;list-style:none;padding:0 0 28px;margin:0 0 30px;border-bottom:1px solid var(--checkout-line)}
+.cash-steps li{display:flex;align-items:center;gap:12px;color:var(--checkout-muted);font-size:11px;line-height:1.4}
+.cash-step-number{display:grid;place-items:center;flex-shrink:0;width:36px;height:36px;border:1px solid #aaa99d;font-size:11px;font-variant-numeric:tabular-nums}
+.cash-steps li[aria-current=step]{color:var(--checkout-ink);font-weight:600}
+.cash-steps [aria-current=step] .cash-step-number,.cash-steps [data-complete=true] .cash-step-number{background:var(--checkout-ink);border-color:var(--checkout-ink);color:#eee9df}
+.cash-steps small{display:block;font-size:9px;font-weight:400;margin-top:4px;color:var(--checkout-muted)}
+.cash-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,.72fr);align-items:start;gap:36px}
+.ui-app .ui-page .cash-checkout .cash-card{padding:30px;border:1px solid #b1b1a5;border-radius:0;background:#dedcd4;color:var(--checkout-ink);box-shadow:none}
+.ui-app .ui-page .cash-checkout h2{font-size:25px;line-height:1.15;text-transform:uppercase;letter-spacing:-.035em;color:inherit;margin:16px 0 24px}
+.ui-app .ui-page .cash-checkout .cash-form-intro{font-size:12px;color:var(--checkout-muted);margin:-10px 0 28px;max-width:none}
+.ui-app .ui-page .cash-checkout label{display:flex;flex-direction:column;gap:8px;margin:0 0 20px;font-size:11px;font-weight:500;line-height:1.5;color:inherit}
+.cash-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.cash-field-wide{grid-column:1/-1}
+.ui-app .ui-page .cash-checkout :where(input:not([type=checkbox]),select){display:block;width:100%;min-height:46px;padding:11px 12px;margin:0;border:1px solid #929487;border-radius:0;background:#e5e3db;color:#1b1c17;font:400 14px/1.4 Arial,Helvetica,sans-serif;box-shadow:none;color-scheme:light}
+.ui-app .ui-page .cash-checkout :where(input,select,button,a):focus-visible{outline:2px solid currentColor;outline-offset:3px;box-shadow:none}
+.ui-app .ui-page .cash-checkout input:focus-visible,.ui-app .ui-page .cash-checkout select:focus-visible{outline-color:var(--checkout-ink)}
+.ui-app .ui-page .cash-checkout .cash-check{display:flex;flex-direction:row;align-items:flex-start;gap:10px;margin:24px 0;font-size:12px;font-weight:400;line-height:1.7}
+.ui-app .ui-page .cash-checkout .cash-check input[type=checkbox]{flex-shrink:0;width:18px;height:18px;min-height:18px;padding:0;margin:1px 0 0;accent-color:var(--checkout-ink);cursor:pointer}
+.cash-gift{border:1px solid #aaa99b;padding:16px;background:#d7d5cc}
+.cash-terms a{color:inherit;text-underline-offset:3px}
+.cash-method{display:flex;align-items:flex-start;gap:15px;border-bottom:1px solid #b3b3a7;padding:20px 0}
+.cash-method>svg{flex-shrink:0;margin-top:2px}
+.cash-method .ed-kicker{font-size:8px;margin-bottom:8px;color:var(--checkout-muted)}
+.cash-method strong{font-size:14px;font-weight:600}
+.ui-app .ui-page .cash-checkout .cash-method p,.ui-app .ui-page .cash-checkout .cash-collection-note{font-size:12px;line-height:1.7;color:var(--checkout-muted);margin:10px 0 0;max-width:none}
+.cash-collection-note{display:flex;align-items:center;gap:8px}
+.cash-review{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding:6px 0 24px;border-bottom:1px solid var(--checkout-line)}
+.ui-app .ui-page .cash-checkout .cash-review h3{font-family:Arial,Helvetica,sans-serif;font-size:10px;letter-spacing:.05em;line-height:1.5;color:var(--checkout-muted);text-transform:uppercase;margin:0 0 12px}
+.ui-app .ui-page .cash-checkout .cash-review p{font-size:13px;line-height:1.8;margin:0 0 12px;overflow-wrap:anywhere}
+.ui-app .ui-page .cash-checkout .cash-edit-details{display:inline-flex;align-items:center;gap:14px;border:0;border-bottom:1px solid #929585;border-radius:0;background:transparent;padding:8px 0;margin-top:10px;color:inherit;font-size:10px;min-height:40px}
+.cash-actions{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:26px;padding-top:24px;border-top:1px solid #b1b1a5}
+.ui-app .ui-page .cash-checkout .cash-actions>button:not(.cash-button){display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:10px 0;border:0;border-radius:0;background:transparent;color:inherit;font-size:12px}
+.ui-app .ui-page .cash-checkout .cash-button{display:inline-flex;align-items:center;justify-content:space-between;gap:26px;min-height:48px;padding:14px 20px;border:1px solid #1b1c17;border-radius:0;background:#1b1c17;color:#eee9df;text-decoration:none;font-size:12px;font-weight:500;line-height:1.4;cursor:pointer;margin-left:auto}
+.ui-app .ui-page .cash-checkout .cash-button:hover{background:#34352d;border-color:#34352d;color:#fff}
+.ui-app .ui-page .cash-checkout button:disabled{cursor:not-allowed;opacity:.5}
+.ui-app .ui-page .cash-checkout .cash-summary{position:sticky;top:24px;padding:28px;background:#22231f;color:#e8e3d6;border-color:#22231f}
+.cash-summary>.ed-kicker{color:#b1ad9e;font-size:8px}
+.ui-app .ui-page .cash-checkout .cash-summary h2{font-size:25px;margin:18px 0 24px}
+.cash-line{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:13px;align-items:center;padding:18px 0;border-bottom:1px solid #505346}
+.cash-line-image{height:72px;display:grid;place-items:center;overflow:hidden;background:#d5d2c8;color:#424338}
+.cash-line-image img{width:100%;height:100%;object-fit:contain}
+.cash-line-image .garment-illustration{width:100%;height:100%;max-height:none;filter:none}
+.cash-line-copy{min-width:0}
+.cash-line-copy>small{display:block;font-size:7px;letter-spacing:.08em;color:#a7a492;margin-bottom:6px}
+.cash-line-copy>strong{display:block;font-size:12px;font-weight:500;line-height:1.5;overflow-wrap:anywhere}
+.ui-app .ui-page .cash-checkout .cash-line-copy p{font-size:10px;line-height:1.5;color:#b3ae9d;margin:6px 0 0;max-width:none}
+.cash-line>span{font-size:12px;white-space:nowrap;align-self:start;padding-top:16px}
+.cash-totals{margin:22px 0 0}
+.cash-totals>div{display:flex;justify-content:space-between;gap:20px;margin:14px 0;font-size:12px}
+.cash-totals dd{margin:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cash-totals .cash-total{padding-top:22px;border-top:1px solid #575a4b;margin-top:22px;font-size:19px;font-weight:600}
+.cash-payment-note{display:flex;align-items:center;gap:12px;padding-top:20px;margin-top:22px;border-top:1px solid #575a4b}
+.cash-payment-note>svg{flex-shrink:0}
+.ui-app .ui-page .cash-checkout .cash-payment-note p{font-size:10px;line-height:1.7;color:#b3ae9d;margin:0;max-width:none}
+.ui-app .ui-page .cash-checkout .cash-error{padding:14px 16px;margin:0 0 24px;border:1px solid #a98774;border-radius:0;background:#dfcec0;color:#613624;font-size:12px;max-width:none}
+.cash-loading{padding:35px 0}
+.cash-empty{padding:35px 0 45px}
+.cash-empty>.cash-button{margin-top:20px;margin-left:0!important}
+.ui-app .ui-page .cash-checkout .cash-empty h2{font-size:clamp(28px,3vw,44px);margin:24px 0}
+.cash-success{--brand-accent:#e3e0d8;--brand-on-accent:#111110;max-width:780px;margin:0 auto;padding:40px;background:#22231f;color:#e8e3d6}
+.cash-success>.ed-kicker{margin-top:20px;color:#b3ae9d}
+.ui-app .ui-page .cash-checkout .cash-success h2{font-size:clamp(30px,4vw,48px);margin:18px 0}
+.ui-app .ui-page .cash-checkout .cash-success p{font-size:13px;line-height:1.7;color:#b3ae9d;max-width:none}
+.cash-success-total{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:24px 0;margin:26px 0;border-top:1px solid #575a4b;border-bottom:1px solid #575a4b;font-size:12px}
+.cash-success-total strong{font-size:30px;font-weight:600;letter-spacing:-.04em}
+.cash-confirmed-orders{list-style:none;padding:0;margin:0 0 28px}
+.cash-confirmed-orders li{display:flex;justify-content:space-between;gap:14px;margin:14px 0;font-size:13px;overflow-wrap:anywhere}
+.cash-confirmed-orders small{font-size:10px;color:#b3ae9d}
+.cash-success-actions{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+.ui-app .ui-page .cash-checkout .cash-success .cash-button{background:#e3e0d8;color:#111110;border-color:#e3e0d8;margin:0}
+@media(max-width:1100px){.cash-layout{grid-template-columns:minmax(0,1fr) minmax(280px,.8fr);gap:24px}.ui-app .ui-page .cash-checkout .cash-card{padding:24px}.cash-line{grid-template-columns:45px minmax(0,1fr) auto;gap:10px}.cash-line-image{height:60px}}
+@media(max-width:850px){.cash-layout{grid-template-columns:1fr;gap:24px}.ui-app .ui-page .cash-checkout .cash-summary{position:static}.cash-steps{gap:12px}.cash-steps small{display:none}.cash-heading{align-items:flex-start;flex-direction:column;gap:18px}}
+@media(max-width:600px){.cash-heading{padding-top:35px;padding-bottom:35px}.ui-app .ui-page .cash-heading h1{font-size:clamp(28px,8.5vw,50px)}.cash-body,.cash-complete{padding:26px 20px 60px}.cash-steps{gap:10px;padding-bottom:22px;margin-bottom:24px}.cash-steps li{align-items:flex-start;flex-direction:column;gap:9px;font-size:10px}.cash-step-number{width:32px;height:32px;font-size:10px}.ui-app .ui-page .cash-checkout .cash-card{padding:22px 18px}.cash-fields,.cash-review{grid-template-columns:1fr}.cash-field-wide{grid-column:auto}.cash-fields{gap:0}.ui-app .ui-page .cash-checkout :where(input:not([type=checkbox]),select){font-size:16px}.ui-app .ui-page .cash-checkout h2{font-size:24px}.cash-success{padding:28px 22px}.cash-confirmed-orders li{flex-direction:column;gap:6px}.cash-success-actions{align-items:stretch;flex-direction:column}.cash-success-actions .cash-back-link{align-self:flex-start}.cash-actions{gap:12px}.ui-app .ui-page .cash-checkout .cash-button{padding:13px 17px;gap:18px}}
 }

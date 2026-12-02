@@ -20,6 +20,6 @@ exports.login = async (req, res) => {
   const user = await User.findOne({ username: username.trim(), type });
   if (!user || !(await bcrypt.compare(password, user.password))) throw new HttpError(401, 'Invalid credentials');
   res.json({ status: 'ok', data: { token: createToken(user._id), user: {
-    id: user._id, username: user.username, email: user.email, type: user.type, role: user.role
+    id: user._id, username: user.username, email: user.email, type: user.type, role: user.role, theme: user.theme || 'light'
   } } });
 };

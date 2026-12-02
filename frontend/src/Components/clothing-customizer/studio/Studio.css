@@ -1,4 +1,6 @@
 @layer app-components {
+/* Route focus belongs here for navigation, without a full-page focus border. */
+.ui-page .customizer-page:focus{outline:none;box-shadow:none}
 .garment-picker-intro{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:30px 0 22px}
 .ui-page .garment-picker-intro h2{font-size:20px;color:#edf2f8;font-weight:550;letter-spacing:-.03em;margin:0}
 .garment-picker-intro>span{display:flex;align-items:center;gap:14px;font-size:11px;color:#96a8bb}
@@ -6,8 +8,8 @@
 .ui-page .custom-studio .garment-option{display:block;overflow:hidden;border:1px solid #344151;border-radius:12px;background:#151e2a;color:#edf2f8;text-decoration:none;transition:transform .2s,border-color .2s}
 .ui-page .custom-studio .garment-option:hover{transform:translateY(-4px);border-color:var(--studio-accent)}
 .ui-page .custom-studio .garment-option-main{display:block;color:inherit;text-decoration:none}
-.garment-option-image.garment-option-image--reference{background:#f2f1ee}
-.garment-option-image--reference>img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+.garment-option-image.garment-option-image--reference{background:var(--garment-photo-background,#ffffff)}
+.garment-option-image--reference>img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:var(--garment-photo-fit,contain);object-position:var(--garment-photo-position,center)}
 .garment-option-image--reference .garment-option-number{color:#4d5964}
 .garment-shirt-variants{display:flex;flex-wrap:wrap;gap:8px;padding:0 20px 20px}
 .ui-page .custom-studio .garment-shirt-variants a{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1 1 110px;padding:9px 10px;border:1px solid #405565;border-radius:6px;font-size:11px;text-decoration:none;background:#1b2b35}
@@ -31,7 +33,7 @@
 @media(prefers-reduced-motion:reduce){.ui-page .custom-studio .garment-option,.garment-illustration{transition:none}}
 .ui-page[data-page="customizer"]{max-width:1680px;padding:30px 32px 48px;--studio-accent:#80dfc1;--studio-ink:#0d2720}
 .ui-page .custom-studio{color:#edf2f8;width:100%}
-.ui-page .custom-studio .studio-header{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:0 0 25px;margin:0 0 22px;border-bottom:1px solid #293342}
+.ui-page .custom-studio .studio-header{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:0 0 25px;margin:0 0 22px;border-bottom:0}
 .ui-page .custom-studio .studio-eyebrow{display:block;font-size:10px;font-weight:650;letter-spacing:.16em;color:var(--studio-accent);margin-bottom:9px}
 .ui-page .custom-studio h1{font-size:clamp(28px,3vw,42px);font-weight:650;letter-spacing:-.045em;margin:0 0 8px;color:#f0f4fa}
 .ui-page .custom-studio .studio-header p{margin:0;font-size:14px;color:#99a6ba}
@@ -65,6 +67,8 @@
 .ui-page .custom-studio .studio-help{font-size:11px;line-height:1.6;color:#93a3ba;margin:0 0 12px}
 .ui-page .custom-studio .studio-small{font-size:10px;margin:8px 0 13px}
 .studio-presets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.studio-artwork-collections{margin:12px 0}
+.studio-artwork-collections button{flex:1}
 .ui-page .custom-studio .studio-presets button{display:block;padding:5px;overflow:hidden;text-align:left;background:#111822;border-color:#2c394d}
 .studio-presets img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px;background:#263343}
 .studio-presets span{display:block;font-size:9px;padding:7px 2px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -90,7 +94,7 @@
 .studio-property-actions{display:flex;gap:5px;margin-top:15px}
 .ui-page .custom-studio .studio-property-actions button{font-size:10px;padding:7px 9px}
 .studio-preview-column{min-width:0;display:flex;flex-direction:column;gap:18px}
-.studio-workspace{background:#121923;border:1px solid #293342;border-radius:12px;overflow:hidden;position:sticky;top:14px}
+.studio-workspace{background:#121923;border:1px solid #293342;border-radius:12px;overflow:hidden;position:relative}
 .studio-workspace-tools{padding:12px;justify-content:space-between;border-bottom:1px solid #293342}
 .studio-workspace-tools .studio-segment{border:0;background:transparent;padding:0}
 .ui-page .custom-studio .studio-workspace-tools .studio-segment button{font-size:10px;padding:7px 10px}
@@ -116,6 +120,7 @@
 .studio-price-breakdown{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:10px;color:#98a9bf;border-bottom:1px solid #293342;padding:2px 0 15px}
 .studio-price-breakdown small{display:block;width:100%;font-size:9px;color:#788ca7}
 .studio-checkout-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:16px}
+.studio-save-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .studio-total{display:block;font-size:27px;font-weight:600;letter-spacing:-.04em;color:#f0f4fa;line-height:1.2;margin-top:4px}
 .ui-page .custom-studio .studio-primary{display:inline-flex;align-items:center;justify-content:center;gap:9px;background:var(--studio-accent);color:var(--studio-ink);font-weight:650;border:1px solid var(--studio-accent);border-radius:8px;font-size:13px;padding:13px 24px;min-height:46px;text-decoration:none;white-space:nowrap}
 .ui-page .custom-studio .studio-primary:hover{background:#a2ecd6;border-color:#a2ecd6}
@@ -128,4 +133,21 @@
 @media(max-width:760px){.ui-page[data-page="customizer"]{padding:24px 18px 36px}.ui-page .custom-studio .studio-header{align-items:flex-start;flex-direction:column;gap:16px}.studio-toolbar{align-items:flex-start;gap:10px}.studio-toolbar-end{width:100%;justify-content:flex-end}.studio-toolbar>.studio-segment{flex:1}.ui-page .custom-studio .studio-segment button{padding:7px 9px;font-size:11px}.studio-grid{display:flex;flex-direction:column}.studio-preview-column{order:-1;width:100%}.studio-controls{width:100%}.studio-workspace{position:static}.studio-views--split{height:660px;grid-template-rows:360px 300px}.studio-views--3d,.studio-views--layout{height:420px}.studio-workspace-tools{padding:9px}.studio-tool-actions{gap:4px}.ui-page .custom-studio .studio-tool-actions button{padding:6px;font-size:9px}.studio-order-fields{grid-template-columns:minmax(0,1fr) 70px 70px;gap:8px}.studio-checkout-row{gap:10px}.ui-page .custom-studio .studio-primary{padding:12px 17px;font-size:12px}.studio-palette{grid-template-columns:repeat(12,1fr);gap:7px}.ui-page .custom-studio .studio-swatch{width:23px;height:23px}.studio-presets{grid-template-columns:repeat(6,1fr)}.studio-presets span{font-size:8px}.studio-section-title h2 span{font-size:14px}.studio-controls .studio-card{padding:18px!important}.studio-footnote{display:none}.studio-preview-footer{font-size:8px}}
 @media(max-width:760px){.studio-preview-column{display:contents}.studio-workspace{width:100%;order:-1;position:sticky;top:8px;z-index:5;box-shadow:0 6px 30px #0005}.studio-controls{order:0}.studio-order{order:1;width:100%}.studio-views--3d,.studio-views--layout{height:300px}.studio-views--split{height:380px;grid-template-rows:210px 170px}.studio-preview-footer{display:none}.ui-page .custom-studio :where(input:not([type=range]),select){font-size:16px}.studio-palette{grid-template-columns:repeat(8,1fr)}.studio-presets{grid-template-columns:repeat(3,1fr)}.ui-page .custom-studio .studio-swatch{width:28px;height:28px;min-height:28px}}
 @media(max-width:390px){.studio-workspace-tools .studio-segment{gap:0}.ui-page .custom-studio .studio-workspace-tools .studio-segment button{padding:6px}.studio-order-fields{grid-template-columns:minmax(0,1fr) 60px 60px}.studio-layer button>span:last-child{max-width:210px}}
+
+/* Keep the preview and the order form together instead of sliding the canvas
+   over the fields below it. The canvas gives up space before the form does. */
+@media(min-width:761px) and (min-height:640px){
+  .studio-preview-column{position:sticky;top:14px;max-height:calc(100dvh - 28px)}
+  .studio-workspace{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+  .studio-views{flex:1 1 auto}
+  .studio-workspace-tools,.studio-preview-footer,.studio-order,.studio-footnote{flex-shrink:0}
+  .studio-order .studio-checkout-row{flex-wrap:wrap;padding-right:96px}
+}
+@media(min-width:761px) and (max-width:1150px) and (min-height:640px){
+  .studio-views--split{grid-template-rows:minmax(0,1.2fr) minmax(0,1fr)}
+}
+/* On phones the preview scrolls away normally so every form field is reachable. */
+@media(max-width:760px){
+  .studio-workspace{position:relative;top:auto;z-index:auto;box-shadow:none}
+}
 }

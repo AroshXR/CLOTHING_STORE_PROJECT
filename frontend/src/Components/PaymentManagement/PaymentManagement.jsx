@@ -5,8 +5,10 @@ import { useAuth } from '../../AuthGuard/authGuard';
 import { apiUrl } from '../../config/api';
 import { cartRequest, clearPurchasedCart } from '../../utils/checkoutCart';
 import MediaImage from '../MediaImage';
-
-
+import { ArrowLeft, ArrowRight, ArrowUpRight, Banknote, Check, CheckCircle2, ShoppingBag, Truck } from 'lucide-react';
+import GarmentIllustration from '../clothing-customizer/studio/GarmentIllustration';
+import '../Editorial/Editorial.css';
+import '../Editorial/Commerce.css';
 import './CashCheckout.css';
 
 const amount = value => '$' + Number(value || 0).toFixed(2);
@@ -79,56 +81,58 @@ export default function CheckoutPage() {
     } finally { setSubmitting(false); }
   }
 
-  return <><section className="cash-checkout">
-    <header><Link to="/orderManagement">Back to cart</Link><h1>{result ? 'Order placed' : 'Checkout'}</h1></header>
-    {result ? <section className="cash-card" role="status">
+  return <section className="ed-page ed-commerce cash-checkout">
+    <header className="cash-heading ed-pad"><div><span className="ed-kicker">{result ? 'YOUR NEXT CHAPTER' : 'THE FINAL DETAILS'}</span><h1>{result ? 'Order placed.' : 'Checkout.'}</h1><p>{result ? 'Your choices are on their way to becoming your everyday.' : 'Your pieces, your details. Bring everything together.'}</p></div><Link className="cash-back-link" to="/orderManagement">Back to cart <ArrowUpRight size={17} /></Link></header>
+    {result ? <section className="cash-complete ed-pad"><div className="cash-success" role="status">
+      <CheckCircle2 size={42} strokeWidth={1.3} aria-hidden="true" /><span className="ed-kicker">ORDER CONFIRMED</span>
       <h2>Thank you for your order</h2><p>Cash payment is due on delivery or collection.</p>
-      <p>Order total: <strong>{amount(result.total)}</strong></p>
-      <ul>{result.orders.map(order => <li key={order._id}>{order.itemName} — {order.orderId}</li>)}</ul>
-      <Link className="cash-button" to="/user/account">View my orders</Link>
-    </section> : <>
-      <ol className="cash-steps">{['Contact', 'Delivery and payment', 'Review'].map((name, index) =>
-        <li key={name} aria-current={step === index + 1 ? 'step' : undefined}>{index + 1}. {name}</li>)}</ol>
+      <div className="cash-success-total"><span>Order total</span><strong>{amount(result.total)}</strong></div>
+      <ul className="cash-confirmed-orders">{result.orders.map(order => <li key={order._id}><span>{order.itemName}</span><small>{order.orderId}</small></li>)}</ul>
+      <div className="cash-success-actions"><Link className="cash-button" to="/user/account">View my orders <ArrowUpRight size={17} /></Link><Link className="cash-back-link" to="/outlet">Continue shopping <ArrowRight size={16} /></Link></div>
+    </div></section> : <div className="cash-body ed-pad">
+      <ol className="cash-steps" aria-label="Checkout progress">{['Contact', 'Delivery and payment', 'Review'].map((name, index) =>
+        <li key={name} aria-current={step === index + 1 ? 'step' : undefined} data-complete={step > index + 1}><span className="cash-step-number" aria-hidden="true">{step > index + 1 ? <Check size={16} /> : '0' + (index + 1)}</span><div><span>{name}</span><small>{['Your contact & delivery details', 'How you receive and pay', 'One final look'][index]}</small></div></li>)}</ol>
       {error && <p className="cash-error" role="alert">{error}</p>}
-      {loading ? <p role="status">Loading your cart…</p> : cart?.items.length ? <div className="cash-layout">
-        <form className="cash-card" onSubmit={submit}>
-          {step === 1 && <><h2>Contact details</h2>
+      {loading ? <p className="cash-loading" role="status">Loading your cart…</p> : cart?.items.length ? <div className="cash-layout">
+        <form className="cash-card cash-form" onSubmit={submit}>
+          <span className="ed-kicker">STEP 0{step} / 03</span>
+          {step === 1 && <><h2>Contact details</h2><p className="cash-form-intro">Let us know who this is for and where it should go.</p>
             <label>Delivery method<select value={collectionOnly ? 'collection' : shippingMethod} disabled={collectionOnly}
               onChange={event => setShippingMethod(event.target.value)}>
               <option value="standard">Standard delivery</option><option value="express">Express delivery</option>
               <option value="overnight">Overnight delivery</option><option value="collection">Collect in person</option>
             </select></label>
             <div className="cash-fields">
-            {[...contactFields, ...(collection ? [] : addressFields)].map(([name, label, type]) => <label key={name}>{label}
+            {[...contactFields, ...(collection ? [] : addressFields)].map(([name, label, type]) => <label key={name} className={['address', 'country'].includes(name) ? 'cash-field-wide' : undefined}>{label}
               <input name={name} type={type || 'text'} required maxLength={name === 'address' ? 200 : name === 'email' ? 254 : 50}
                 value={details[name]} onChange={event => setDetails({ ...details, [name]: event.target.value })} />
             </label>)}</div>
-            {collection && <p>Your rental or order will be collected in person.</p>}
+            {collection && <p className="cash-collection-note"><ShoppingBag size={16} aria-hidden="true" />Your rental or order will be collected in person.</p>}
           </>}
-          {step === 2 && <><h2>Delivery and payment</h2>
-            <p>{collection ? 'Collect in person' : ({ standard: 'Standard delivery', express: 'Express delivery', overnight: 'Overnight delivery' }[shippingMethod])}</p>
-            <p><strong>{collection ? 'Cash on collection' : 'Cash on delivery'}</strong></p>
-            <p>Payment is due when you receive your items. Rental fees are payable at collection.</p>
-            {!collectionOnly && <label className="cash-check"><input type="checkbox" checked={giftWrap} onChange={event => setGiftWrap(event.target.checked)} /> Add gift wrapping</label>}
+          {step === 2 && <><h2>Delivery and payment</h2><p className="cash-form-intro">A few details before your pieces become yours.</p>
+            <div className="cash-method"><Truck size={22} strokeWidth={1.4} aria-hidden="true" /><div><span className="ed-kicker">DELIVERY METHOD</span><strong>{collection ? 'Collect in person' : ({ standard: 'Standard delivery', express: 'Express delivery', overnight: 'Overnight delivery' }[shippingMethod])}</strong></div></div>
+            <div className="cash-method"><Banknote size={22} strokeWidth={1.4} aria-hidden="true" /><div><span className="ed-kicker">PAYMENT METHOD</span><strong>{collection ? 'Cash on collection' : 'Cash on delivery'}</strong><p>Payment is due when you receive your items. Rental fees are payable at collection.</p></div></div>
+            {!collectionOnly && <label className="cash-check cash-gift"><input type="checkbox" checked={giftWrap} onChange={event => setGiftWrap(event.target.checked)} /><span>Add gift wrapping</span></label>}
           </>}
           {step === 3 && <><h2>Review your order</h2>
-            <p>{details.firstName} {details.lastName}<br />{details.email}<br />{details.phone}</p>
-            {!collection && <p>{details.address}, {details.city}, {details.state}, {details.zipCode}, {details.country}</p>}
-            <p><strong>{collection ? 'Cash on collection' : 'Cash on delivery'}</strong></p>
-            <label className="cash-check"><input type="checkbox" required /> I agree to the <Link to="/terms" target="_blank" rel="noreferrer">terms and conditions</Link>.</label>
+            <p className="cash-form-intro">Check the details below before placing your order.</p>
+            <div className="cash-review"><section><h3>Your contact details</h3><p>{details.firstName} {details.lastName}<br />{details.email}<br />{details.phone}</p></section><section><h3>{collection ? 'Collection & payment' : 'Delivery & payment'}</h3>{!collection && <p>{details.address}<br />{details.city}, {details.state}, {details.zipCode}<br />{details.country}</p>}<p>{collection ? 'Cash on collection' : 'Cash on delivery'}{giftWrap && <><br />Gift wrapping added</>}</p></section></div>
+            <button className="cash-edit-details" type="button" onClick={() => setStep(1)} disabled={submitting}>Edit contact details <ArrowUpRight size={14} /></button>
+            <label className="cash-check cash-terms"><input type="checkbox" required /><span>I agree to the <Link to="/terms" target="_blank" rel="noreferrer">terms and conditions</Link>.</span></label>
           </>}
           <div className="cash-actions">
-            {step > 1 && <button type="button" onClick={() => setStep(step - 1)} disabled={submitting}>Back</button>}
+            {step > 1 && <button type="button" onClick={() => setStep(step - 1)} disabled={submitting}><ArrowLeft size={16} />Back</button>}
             <button className="cash-button" type="submit" disabled={submitting || quoting || !quote}>
               {submitting ? 'Placing order…' : step === 3 ? 'Place cash order' : 'Continue'}
+              <ArrowRight size={17} aria-hidden="true" />
             </button>
           </div>
         </form>
-        <aside className="cash-card" aria-label="Order summary"><h2>Order summary</h2>
+        <aside className="cash-card cash-summary" aria-label="Order summary"><span className="ed-kicker">YOUR PIECES, TOGETHER</span><h2>Order summary</h2>
           {quoting && <p role="status">Updating total…</p>}
           {quote?.items.map(item => <article className="cash-line" key={[item.kind, item.sourceId, item.size, item.color].join(':')}>
-            {item.imageUrl && <MediaImage src={item.imageUrl} alt="" />}
-            <div><strong>{item.name}</strong><p>Quantity: {item.quantity}{item.size ? ' · ' + item.size : ''}</p></div><span>{amount(item.totalPrice)}</span>
+            <div className="cash-line-image">{item.kind === 'custom' && item.design ? <GarmentIllustration type={item.design.clothingType} color={/^#[a-f\d]{6}$/i.test(item.design.color || '') ? item.design.color : '#ddd'} /> : item.imageUrl ? <MediaImage src={item.imageUrl} alt="" /> : <ShoppingBag size={22} strokeWidth={1.2} aria-hidden="true" />}</div>
+            <div className="cash-line-copy"><small>{item.kind === 'custom' ? 'CUSTOM DESIGN' : item.kind === 'booking' ? 'RENTAL BOOKING' : 'SHOP COLLECTION'}</small><strong>{item.name}</strong><p>Quantity: {item.quantity}{item.size ? ' · Size ' + item.size : ''}</p></div><span>{amount(item.totalPrice)}</span>
           </article>)}
           {quote && <dl className="cash-totals">
             <div><dt>Subtotal</dt><dd>{amount(quote.subtotal)}</dd></div>
@@ -137,8 +141,9 @@ export default function CheckoutPage() {
             {quote.giftWrapFee > 0 && <div><dt>Gift wrapping</dt><dd>{amount(quote.giftWrapFee)}</dd></div>}
             <div className="cash-total"><dt>Total due</dt><dd>{amount(quote.total)}</dd></div>
           </dl>}
+          <div className="cash-payment-note"><Banknote size={20} strokeWidth={1.4} aria-hidden="true" /><p>Cash on delivery or collection.<br />Pay when you receive your items.</p></div>
         </aside>
-      </div> : <Link to="/outlet">Browse clothing</Link>}
-    </>}
-  </section></>;
+      </div> : <div className="cash-empty"><ShoppingBag size={38} strokeWidth={1.1} aria-hidden="true" /><h2>Room for something you.</h2><p>Choose a piece from the collection, or create a design of your own.</p><Link className="cash-button" to="/outlet">Browse clothing <ArrowUpRight size={17} /></Link></div>}
+    </div>}
+  </section>;
 }

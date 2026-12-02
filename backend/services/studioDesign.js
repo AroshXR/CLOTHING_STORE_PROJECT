@@ -1,5 +1,5 @@
 const HttpError = require('../utils/HttpError');
-const sides = ['front', 'back', 'leftSleeve', 'rightSleeve'];
+const sides = ['front', 'back', 'leftSleeve', 'rightSleeve', 'hood', 'brim', 'band'];
 const { garmentPanels } = require('../config/garments');
 const color = (value, fallback) => {
   const result = value || fallback;
@@ -28,7 +28,7 @@ function canonicalStudio(input, baseColor, prices, parseArtwork, priceValue) {
   });
   const source = input.panelColors || {};
   if (typeof source !== 'object' || Array.isArray(source) || Object.keys(source).some(side => !availableSides.includes(side))) throw new HttpError(400, 'Invalid panel colors');
-  const panelColors = Object.fromEntries(availableSides.map(side => [side, color(source[side], baseColor)]));
+  const panelColors = Object.fromEntries(availableSides.map(side => [side, color(source[side], ['hood', 'brim', 'band'].includes(side) ? input.trimColor || baseColor : baseColor)]));
   if (!Array.isArray(input.lettering ?? []) || (input.lettering || []).length > 2) throw new HttpError(400, 'Use up to two text layers');
   const lettering = (input.lettering || []).map((layer, index) => {
     if (!layer || !['front', 'back'].includes(layer.side) || typeof layer.text !== 'string' || !layer.text.trim() || layer.text.length > 40 || /[\u0000-\u001f]/.test(layer.text)) throw new HttpError(400, 'Text must contain 1 to 40 characters on the front or back');

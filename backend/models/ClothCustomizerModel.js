@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const { Schema } = mongoose;
-const panels = ['front', 'back', 'leftSleeve', 'rightSleeve'];
+const panels = ['front', 'back', 'leftSleeve', 'rightSleeve', 'hood', 'brim', 'band'];
 const placement = { x: { type: Number, default: 0 }, y: { type: Number, default: 0 } };
 const artworkFields = {
   id: String, name: String, price: { type: Number, default: 0 }, preview: String,
@@ -24,7 +24,7 @@ const schema = new Schema({
   color: { type: String, required: true },
   selectedDesign: { type: artworkSchema, default: null },
   placedDesigns: [artworkSchema],
-  panelColors: { front: String, back: String, leftSleeve: String, rightSleeve: String },
+  panelColors: { front: String, back: String, leftSleeve: String, rightSleeve: String, hood: String, brim: String, band: String },
   trimColor: String, lettering: [textSchema],
   size: { type: String, enum: ['S', 'M', 'L', 'XL', 'XXL'], required: true },
   quantity: { type: Number, min: 1, required: true },

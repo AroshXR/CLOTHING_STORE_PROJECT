@@ -6,8 +6,9 @@ import loginImage from '../images/login-img.jpg';
 
 
 import axios from 'axios';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../AuthGuard/authGuard';
+import PasswordField from './PasswordField';
 
 function LoginPage() {
 
@@ -30,7 +31,7 @@ function LoginPage() {
         return '/userHome';
       case 'Customer':
       default:
-        return sessionStorage.getItem('customizer-draft') ? '/customizer?resume=true' : '/customizer';
+        return '/home';
     }
   };
 
@@ -40,8 +41,15 @@ function LoginPage() {
     const requestedPath = location.state?.from?.pathname;
     const defaultRoute = getDefaultRoute(userType);
 
-    if (!requestedPath) {
+    if (!requestedPath || !requestedPath.startsWith('/') || requestedPath.startsWith('//')) {
       return defaultRoute;
+    }
+
+    // A studio sign-in explicitly returns to the preserved garment. Ordinary
+    // sign-ins continue using the user's normal home/workspace destination.
+    if (requestedPath === '/customizer' || requestedPath === '/saved-designs') {
+      const search = location.state?.from?.search;
+      return requestedPath + (typeof search === 'string' && search.startsWith('?') ? search : '');
     }
 
     if (userType === 'Admin' || userRole === 'admin') {
@@ -145,11 +153,6 @@ function LoginPage() {
 
         <div className="login-container">
           <h2>Login</h2>
-          {error && (
-            <div className="error-message-container">
-              <small className="error-message">{error}</small>
-            </div>
-          )}
           <form onSubmit={handleSubmit}>
             <div className="form-group">
               <label htmlFor="type">As a:</label>
@@ -165,15 +168,13 @@ function LoginPage() {
               <label htmlFor="username">Username:</label>
               <input type="text" id="username" name="username" value={user.username} onChange={handleChange} required />
             </div>
-            <div className="form-group">
-              <label htmlFor="password">Password:</label>
-              <input type="password" id="password" name="password" value={user.password} onChange={handleChange} required />
-            </div>
+            <PasswordField id="password" name="password" label="Password:" value={user.password}
+              onChange={handleChange} autoComplete="current-password" error={error} />
             <button type="submit" disabled={isSubmitting}>
               {isSubmitting ? 'Logging in...' : 'Login'}
             </button>
             <small className="register-link" >
-              Don't have an account? <a href="/register">Register here</a>
+              Don't have an account? <Link to="/register" state={location.state}>Register here</Link>
             </small>
           </form>
         </div>

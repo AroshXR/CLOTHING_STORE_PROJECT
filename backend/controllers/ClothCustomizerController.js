@@ -11,13 +11,14 @@ exports.getAllClothCustomizers = async (req, res) => {
   const query = { userId: req.user._id };
   if (req.query.scope === 'saved') query.inCart = false;
   else if (req.query.scope !== 'all') query.inCart = { $ne: false };
-  res.json({ status: 'ok', data: await Design.find(query).sort({ createdAt: -1 }).lean() });
+  res.json({ status: 'ok', data: await Design.find(query).sort({ updatedAt: -1, createdAt: -1 }).lean() });
 };
 exports.addClothCustomizer = async (req, res) => {
   const { design } = pricing.priceCustomization(req.body, await pricing.getPrices());
   await Promise.all(design.placedDesigns.map(layer => authorizeArtwork(req.user._id, layer)));
-  const saved = await Design.create({ ...design, userId: req.user._id, inCart: true });
-  res.status(201).json({ status: 'ok', message: 'Design saved to cart', data: saved });
+  const inCart = req.body.inCart !== false;
+  const saved = await Design.create({ ...design, userId: req.user._id, inCart });
+  res.status(201).json({ status: 'ok', message: inCart ? 'Design saved to cart' : 'Draft saved', data: saved });
 };
 exports.getClothCustomizerById = async (req, res) => {
   const design = await Design.findOne(owned(req));

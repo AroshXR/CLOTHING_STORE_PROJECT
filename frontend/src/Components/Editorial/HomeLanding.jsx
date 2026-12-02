@@ -4,6 +4,7 @@ import { ArrowUpRight, Asterisk } from 'lucide-react';
 import { useBranding } from '../../config/branding';
 import EditorialPhoto from './EditorialPhoto';
 import CollectionPreview from './CollectionPreview';
+import ColourGuideTeaser from './ColourGuideTeaser';
 import Reveal from './Reveal';
 import './Editorial.css';
 export default function HomeLanding() {
@@ -13,5 +14,6 @@ export default function HomeLanding() {
     <CollectionPreview />
     <section className="ed-match ed-pad"><Reveal className="ed-match-photo"><EditorialPhoto panel={1} alt="Cotton T-shirt and charcoal tailoring" /></Reveal><Reveal className="ed-match-copy"><Asterisk className="ed-asterisk" size={72} strokeWidth={1.2} /><span className="ed-kicker">A DIFFERENT KIND OF FIT</span><h2>THE ONE<br />YOU MAKE.</h2><p>A favourite piece starts with a personal touch. Choose a colour, place your artwork, add a message, and see it from every angle.</p><Link to="/customizer" className="ed-button ed-button--light">Enter the 3D studio <ArrowUpRight size={20} /></Link><div className="ed-feature-notes"><span>FRONT &amp; BACK</span><span>SLEEVE DETAILS</span><span>YOUR OWN ART</span></div></Reveal></section>
     <section className="ed-about-teaser ed-pad"><Reveal><span className="ed-kicker">MORE THAN WHAT YOU WEAR</span><h2>ROOM FOR<br />EXPRESSION.</h2></Reveal><Reveal delay={.12}><p>{branding.aboutText}</p><Link to="/about" className="ed-text-link">Our point of view <ArrowUpRight size={20} /></Link><Link to="/rentalHome" className="ed-text-link">Something for the occasion <ArrowUpRight size={20} /></Link></Reveal></section>
+    <ColourGuideTeaser />
   </div>;
 }

@@ -1,8 +1,18 @@
 import * as THREE from 'three';
 export const WIDTH = 768, HEIGHT = 1152;
-export const center = layer => ({ x: WIDTH * (.5 + (layer.position?.x || 0) * .004), y: HEIGHT * (.43 + (layer.position?.y || 0) * .0035) });
+// The hood unwraps across both sides and the back, so its print sheet is wider
+// than a torso panel. Painting and placement use the same physical proportions.
+export const panelSize = (side, clothingType) => side === 'band' ? { width: 3072, height: 128 }
+  : side === 'brim' ? { width: clothingType === 'cap' ? 1536 : 1152, height: 1152 }
+    : { width: side === 'hood' ? 1536 : WIDTH, height: HEIGHT };
+export const center = (layer, clothingType) => {
+  const { width, height } = panelSize(layer.side, clothingType);
+  const verticalCenter = layer.side === 'brim' ? .90 : layer.side === 'band' ? .5 : .43;
+  return { x: width * (.5 + (layer.position?.x || 0) * .004), y: height * (verticalCenter + (layer.position?.y || 0) * .0035) };
+};
 const fonts = { sans: 'Arial, sans-serif', serif: 'Georgia, serif', mono: 'Courier New, monospace' };
 export function paintPanel(side, design, images, targetCanvas) {
+  const { width: WIDTH, height: HEIGHT } = panelSize(side, design.clothingType);
   const canvas = targetCanvas || document.createElement('canvas');
   if (canvas.width !== WIDTH) canvas.width = WIDTH;
   if (canvas.height !== HEIGHT) canvas.height = HEIGHT;
@@ -11,12 +21,14 @@ export function paintPanel(side, design, images, targetCanvas) {
   ctx.fillStyle = design.panelColors[side] || design.color; ctx.fillRect(0, 0, WIDTH, HEIGHT);
   design.placedDesigns.filter(layer => layer.side === side).forEach(layer => {
     const img = images[layer.preview]; if (!img) return;
-    const point = center(layer), rotation = (layer.rotation || 0) * Math.PI / 180;
+    const point = center(layer, design.clothingType), rotation = (layer.rotation || 0) * Math.PI / 180;
     ctx.save();
     if (layer.mode && layer.mode !== 'graphic') {
       ctx.beginPath();
       ctx.rect(layer.mode === 'half-right' ? WIDTH / 2 : 0, 0, layer.mode.startsWith('half-') ? WIDTH / 2 : WIDTH, HEIGHT); ctx.clip();
-      const tile = document.createElement('canvas'); tile.width = Math.round(WIDTH / (layer.repeat || 3)); tile.height = Math.max(1, Math.round(tile.width * img.height / img.width));
+      const tile = document.createElement('canvas');
+      tile.width = Math.max(1, Math.round(side === 'band' ? HEIGHT * 3 / (layer.repeat || 3) * img.width / img.height : WIDTH / (layer.repeat || 3)));
+      tile.height = Math.max(1, Math.round(tile.width * img.height / img.width));
       tile.getContext('2d').drawImage(img, 0, 0, tile.width, tile.height);
       ctx.translate(point.x, point.y); ctx.rotate(rotation); ctx.fillStyle = ctx.createPattern(tile, 'repeat'); ctx.fillRect(-WIDTH * 3, -HEIGHT * 3, WIDTH * 6, HEIGHT * 6);
     } else {
@@ -26,7 +38,7 @@ export function paintPanel(side, design, images, targetCanvas) {
     ctx.restore();
   });
   design.lettering.filter(layer => layer.side === side).forEach(layer => {
-    const point = center(layer); ctx.save(); ctx.translate(point.x, point.y); ctx.rotate((layer.rotation || 0) * Math.PI / 180);
+    const point = center(layer, design.clothingType); ctx.save(); ctx.translate(point.x, point.y); ctx.rotate((layer.rotation || 0) * Math.PI / 180);
     ctx.fillStyle = layer.color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold ' + WIDTH * layer.size / 100 + 'px ' + fonts[layer.font || 'sans'];
     ctx.fillText(layer.text, 0, 0, WIDTH * .9); ctx.restore();
   });
@@ -64,7 +76,8 @@ export function panelGeometry(source, side) {
 }
 // Rasterize the projection directly. Avoid a giant vector path containing all
 // garment triangles, which can stall Canvas tessellation on integrated GPUs.
-export function panelMask(descriptors, side) {
+export function panelMask(descriptors, side, clothingType) {
+  const { width: WIDTH, height: HEIGHT } = panelSize(side, clothingType);
   const canvas = document.createElement('canvas'); canvas.width = WIDTH; canvas.height = HEIGHT;
   const ctx = canvas.getContext('2d'), data = ctx.createImageData(WIDTH, HEIGHT);
   const pixels = new Uint32Array(data.data.buffer);

@@ -1,0 +1,100 @@
+.ui-app .ui-page-back-row {
+  display: flex;
+  justify-content: flex-start;
+  flex-shrink: 0;
+  margin-bottom: 24px;
+}
+
+.ui-app .ui-page--landing > .ui-page-back-row {
+  width: 100%;
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 20px clamp(20px, 3.4vw, 48px);
+}
+
+.ui-app .ui-page--auth { justify-content: flex-start; }
+
+.ui-app .ui-page-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 2px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font: 600 13px/1.2 var(--ui-font);
+  cursor: pointer;
+}
+
+.ui-app .ui-page-back:hover {
+  background: var(--ui-canvas);
+  border-color: currentColor;
+}
+
+.ui-app .ui-page-back:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.ui-app .ui-page-navigation {
+  position: fixed;
+  z-index: 40;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  box-shadow: 0 6px 24px #0002;
+}
+
+.ui-app .ui-page-navigation button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: inherit;
+  font: 600 13px/1.2 var(--ui-font);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color .15s, border-color .15s;
+}
+
+.ui-app .ui-page-navigation button:hover {
+  background: var(--ui-canvas);
+  border-color: var(--ui-border);
+}
+
+.ui-app .ui-page-navigation button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.ui-app .ui-page-navigation__scroll {
+  display: flex;
+  gap: 4px;
+}
+
+/* Keep the final footer links clear of the floating controls at page bottom. */
+.ui-app > .site-footer {
+  padding-bottom: calc(72px + env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-app .ui-page-navigation button { transition: none; }
+}

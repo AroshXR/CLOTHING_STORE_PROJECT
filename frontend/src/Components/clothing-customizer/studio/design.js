@@ -1,9 +1,10 @@
 import { getGarment } from './garments';
-export const PANELS = [{ id: 'front', label: 'Front' }, { id: 'back', label: 'Back' }, { id: 'leftSleeve', label: 'Left sleeve' }, { id: 'rightSleeve', label: 'Right sleeve' }];
+export const PANELS = [{ id: 'front', label: 'Front' }, { id: 'back', label: 'Back' }, { id: 'leftSleeve', label: 'Left sleeve' }, { id: 'rightSleeve', label: 'Right sleeve' }, { id: 'hood', label: 'Hood' }, { id: 'brim', label: 'Brim' }, { id: 'band', label: 'Band' }];
 export const COLORS = ['#f5f5f5','#2e2e2e','#e57373','#81c784','#64b5f6','#fff176','#ba68c8','#4dd0e1','#ff8a65','#aed581','#7986cb','#4db6ac','#ffb74d','#90caf9','#f06292','#a1887f','#ff7043','#263238','#37474f','#424242','#4a148c','#880e4f','#b71c1c','#0d47a1'];
 let sequence = 0;
 export const newLayerId = () => 'layer-' + Date.now().toString(36) + '-' + (++sequence);
 export const panelLabel = side => PANELS.find(panel => panel.id === side)?.label || side;
+export const artworkSize = side => side === 'hood' ? 40 : side === 'brim' ? 12 : side === 'band' ? 4 : 80;
 export function emptyDesign(type = 'tshirt', options = {}) {
   const garment = getGarment(type);
   return { designVersion: 2, clothingType: garment.id, ...(garment.id === 'shirt' ? { sleeveLength: options.sleeveLength === 'long' ? 'long' : 'short' } : {}), nickname: '', color: '#f5f5f5', panelColors: Object.fromEntries(garment.panels.map(side => [side, '#f5f5f5'])), trimColor: '#f5f5f5', placedDesigns: [], lettering: [], size: 'M', quantity: 1 };
@@ -15,8 +16,8 @@ export function loadDesign(source = {}) {
   const garment = getGarment(source.clothingType);
   const { sleeveLength, ...rest } = source;
   return { ...emptyDesign(garment.id, { sleeveLength }), ...rest, clothingType: garment.id, designVersion: 2, color,
-    panelColors: Object.fromEntries(garment.panels.map(side => [side, source.panelColors?.[side] || color])), trimColor: source.trimColor || color,
-    placedDesigns: layers.map(layer => ({ mode: 'graphic', rotation: 0, repeat: 3, size: 80, position: { x: 0, y: 0 }, ...layer, layerId: layer.layerId || newLayerId() })),
+    panelColors: Object.fromEntries(garment.panels.map(side => [side, source.panelColors?.[side] || (['hood', 'brim', 'band'].includes(side) ? source.trimColor : null) || color])), trimColor: source.trimColor || color,
+    placedDesigns: layers.map(layer => ({ mode: 'graphic', rotation: 0, repeat: 3, size: artworkSize(layer.side), position: { x: 0, y: 0 }, ...layer, layerId: layer.layerId || newLayerId() })),
     lettering: (source.lettering || []).map(layer => ({ ...layer, layerId: layer.layerId || newLayerId() })) };
 }
 export function studioPrice(design, prices) {

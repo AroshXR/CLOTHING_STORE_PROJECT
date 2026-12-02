@@ -1,4 +1,4 @@
-@layer app-legacy, app-utilities, app-base, app-components;
+@layer app-legacy, app-utilities, app-base, app-components, app-theme;
 
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',

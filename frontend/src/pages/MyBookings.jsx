@@ -2,9 +2,9 @@ import { API_BASE_URL as API_ORIGIN } from '../config/api';
 import MediaImage from '../Components/MediaImage';
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Phone } from 'lucide-react'
-import { assets } from '../assets/assets'
-import Title from '../Components/pasindu/Title'
+import { CalendarDays, MapPin, Phone, RefreshCw } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import AccountPage from '../Components/Editorial/AccountPage'
 
 import axios from 'axios'
 import { useAuth } from '../AuthGuard/authGuard'
@@ -67,178 +67,58 @@ const MyBookings = () => {
 
     document.addEventListener('visibilitychange', handleVisibilityChange)
 
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
-    }
-  }, [isAuthenticated])
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [isAuthenticated]);
 
-  return (
-    <div>
-      
-
-    <div className="text-sm"> 
-     
-      <div className="flex justify-between items-center">
-        <Title title='My Bookings' subTitle='View and manage your all bookings' align="left" />
-        <button 
-          onClick={fetchMyBookings}
-          className="supbtn supbtn-neutral"
-        >
-          Refresh
-        </button>
-      </div>
-      
-      {loading && (
-        <div className="flex justify-center items-center py-8">
-          <div className="text-gray-500">Loading your bookings...</div>
-        </div>
-      )}
-      
-      {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-          {error}
-        </div>
-      )}
-      
-      
-      {!loading && !error && bookings.length === 0 && (
-        <div className="text-center py-8">
-          <p className="text-gray-500 text-lg">No bookings found</p>
-          <p className="text-gray-400">Book an outfit to see it here!</p>
-        </div>
-      )}
-      
-      <div>
-        {bookings.map((booking, index) => (
-          <div key={booking._id} className='grid grid-cols-1 md:grid-cols-4 gap-6 p-6 border border-solid border-black rounded-lg mt-5 first:mt-12 bg-white'>
-            
-            {/* Outfit Image + Info */}
-            <div className='md:col-span-1'>
-              <div className='rounded-md overflow-hidden mb-3'>
-                <MediaImage src={booking.outfit?.image} alt={booking.outfit?.brand || 'Outfit'} className='w-60 h-60 aspect-video object-cover object-top'  />
-              </div>
-
-              <p className='text-lg font-medium mt-2'>{booking.outfit ? `${booking.outfit.brand} ${booking.outfit.model}` : 'Unavailable outfit'} </p>
-              <p className='text-gray-500'>{booking.outfit?.category || 'N/A'} • {booking.outfit?.location || 'N/A'} </p>
-            </div>
-
-            {/* Booking Info */}
-            <div className='md:col-span-2'>
-              <div className='flex items-center gap-2'>
-                <p className='px-3 py-1.5 bg-light rounded'>Booking #{index + 1} </p>
-                <p className={`px-3 py-1 text-xs rounded-full ${
-                  booking.status === 'confirmed' ? 'bg-green-400/15 text-green-600' : 
-                  booking.status === 'pending' ? 'bg-yellow-400/15 text-yellow-600' : 
-                  'bg-red-400/15 text-red-600'
-                }`}>
-                  {booking.status} 
-                </p>
-              </div>
-
-              <div className='flex items-start gap-2 mt-3'>
-                <MediaImage src={assets.calendar_icon_colored} alt="" className='w-4 h-4 mt-1' />
-                <div>
-                  <p className='text-gray-500'>Rental Period</p>
-                  <p>{String(booking.reservationDate || '').split('T')[0]} To {String(booking.returnDate || '').split('T')[0]} </p>
-                </div>
-              </div>
-
-              <div className='flex items-start gap-2 mt-3'>
-                <MediaImage src={assets.location_icon} alt="" className='w-4 h-4 mt-1' />
-                <div>
-                  <p className='text-red-500'>Pickup Location</p>
-                  <p>{booking.outfit?.location || 'Unavailable'} </p> 
-                </div>
-              </div>
-
-              {/* Contact Information */}
-              <div className='flex items-start gap-2 mt-3'>
-                <Phone className='w-4 h-4 mt-1 text-gray-500 shrink-0' aria-hidden="true" />
-                <div>
-                  <p className='text-gray-500'>Contact</p>
-                  <p className='text-sm'>{booking.phone}</p>
-                  <p className='text-sm text-gray-400'>{booking.email}</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Price */}
-            <div className='md:col-span-1 flex flex-col justify-between gap-6'>
-              <div className='text-sm text-gray-500 text-right'>
-                <p>Total Price</p>
-                <p className='text-2xl font-semibold text-primary'>{currency || '$'}{booking.collectionAmount ?? booking.price}</p>
-                <p>Booked On {String(booking.createdAt || '').split('T')[0]} </p>
-              </div>
-              
-              {/* Action Buttons */}
-              <div className="flex flex-col gap-2">
-                {booking.status === 'confirmed' && !['pending', 'paid'].includes(booking.paymentStatus) && (
-                  <><button onClick={() => {
-                    try { addBookingToCart(booking); navigate('/orderManagement'); }
-                    catch (failure) { alert(failure.message || 'The booking could not be added to your cart.'); }
-                  }} className="supbtn supbtn-neutral">Add booking to cart</button>
-                  <button onClick={() => {
-                    sessionStorage.setItem('directPurchase', JSON.stringify({ type: 'booking', id: booking._id, bookingId: booking._id, quantity: 1 }));
-                    navigate('/paymentManagement');
-                  }} className="supbtn supbtn-primary">Arrange cash collection</button></>
-                )}
-                {booking.paymentStatus === 'pending' && <p>Cash due on collection</p>}
-                {booking.paymentStatus === 'paid' && <p>Cash payment received</p>}
-                
-                <div className="flex gap-2">
-                  {/* Edit Button - Only show for pending bookings */}
-                  {booking.status === 'pending' && (
-                    <button
-                      onClick={() => navigate(`/edit-booking/${booking._id}`)}
-                      className={`${booking.status === 'pending' ? 'flex-1' : ''} supbtn supbtn-neutral`}
-                    >
-                      Edit
-                    </button>
-                  )}
-                  
-                  {/* Remove Booking Button */}
-                  {booking.status === 'pending' && !['pending', 'paid'].includes(booking.paymentStatus) &&
-                  <button
-                    onClick={async () => {
-                      if (window.confirm('Are you sure you want to remove this booking?')) {
-                        try {
-                          const BASE_URL = API_ORIGIN;
-                          const token = getToken();
-                          
-                          const { data } = await axios.delete(`${BASE_URL}/api/booking/${booking._id}`, {
-                            headers: {
-                              Authorization: `Bearer ${token}`
-                            }
-                          });
-                          
-                          if (data?.success) {
-                            alert('Booking removed successfully');
-                            fetchMyBookings(); // Refresh the bookings list
-                          } else {
-                            alert(data?.message || 'Failed to remove booking');
-                          }
-                        } catch (err) {
-                          console.error(err);
-                          alert('Error removing booking');
-                        }
-                      }
-                    }}
-                    className={`${booking.status === 'pending' ? 'flex-1' : 'w-full'} supbtn supbtn-danger`}
-                  >
-                    Remove
-                  </button>
-                  }
-                </div>
-              </div>
-            </div>
-
+  return <AccountPage className="my-bookings-page" title="My bookings." description="Your next occasion, all arranged. Manage your rentals and collection details here." actions={<button type="button" onClick={fetchMyBookings} disabled={loading}><RefreshCw size={15} /> {loading ? 'Refreshing…' : 'Refresh bookings'}</button>}>
+    <div className="account-list-heading"><span>Your rental collection</span><span>{loading ? 'Loading' : `${bookings.length} ${bookings.length === 1 ? 'booking' : 'bookings'}`}</span></div>
+    {loading && <p className="account-state" role="status">Loading your bookings...</p>}
+    {error && <p className="account-feedback" role="alert">{error}</p>}
+    {!loading && !error && bookings.length === 0 && <section className="account-state"><h2>Your next occasion awaits.</h2><p>No bookings found. Book an outfit to see it here!</p><Link className="account-button" to="/outfits">Explore rental outfits</Link></section>}
+    <div className="rental-bookings">
+      {bookings.map((booking, index) => {
+        const name = booking.outfit ? `${booking.outfit.brand} ${booking.outfit.model}` : 'Unavailable outfit';
+        return <article key={booking._id} className="rental-booking" aria-label={name}>
+          <div className="rental-booking-image"><MediaImage src={booking.outfit?.image} alt={name} /></div>
+          <div className="rental-booking-details">
+            <div className="rental-booking-heading"><span className="ed-kicker">Booking #{String(index + 1).padStart(2, '0')}</span><span className={`rental-booking-status rental-booking-status--${booking.status}`}>{booking.status}</span></div>
+            <h2>{name}</h2><p className="rental-booking-category">{booking.outfit?.category || 'Outfit'}</p>
+            <dl className="rental-booking-facts">
+              <div><CalendarDays size={16} aria-hidden="true" /><div><dt>Rental period</dt><dd>{String(booking.reservationDate || '').split('T')[0]} to {String(booking.returnDate || '').split('T')[0]}</dd></div></div>
+              <div><MapPin size={16} aria-hidden="true" /><div><dt>Pickup location</dt><dd>{booking.outfit?.location || 'Unavailable'}</dd></div></div>
+              <div><Phone size={16} aria-hidden="true" /><div><dt>Contact</dt><dd>{booking.phone}<br />{booking.email}</dd></div></div>
+            </dl>
           </div>
-        ))}
-
-      </div>
+          <div className="rental-booking-summary">
+            <span className="ed-kicker">Total price</span><strong>{currency} {booking.collectionAmount ?? booking.price}</strong><p>Booked on {String(booking.createdAt || '').split('T')[0]}</p>
+            <div className="rental-booking-actions">
+              {booking.status === 'confirmed' && !['pending', 'paid'].includes(booking.paymentStatus) && <>
+                <button type="button" onClick={() => {
+                  try { addBookingToCart(booking); navigate('/orderManagement'); }
+                  catch (failure) { alert(failure.message || 'The booking could not be added to your cart.'); }
+                }}>Add booking to cart</button>
+                <button type="button" className="account-button--outline" onClick={() => {
+                  sessionStorage.setItem('directPurchase', JSON.stringify({ type: 'booking', id: booking._id, bookingId: booking._id, quantity: 1 }));
+                  navigate('/paymentManagement');
+                }}>Arrange cash collection</button>
+              </>}
+              {booking.paymentStatus === 'pending' && <p className="rental-payment-note">Cash due on collection</p>}
+              {booking.paymentStatus === 'paid' && <p className="rental-payment-note">Cash payment received</p>}
+              {booking.status === 'pending' && <button type="button" onClick={() => navigate(`/edit-booking/${booking._id}`)}>Edit booking</button>}
+              {booking.status === 'pending' && !['pending', 'paid'].includes(booking.paymentStatus) && <button type="button" className="account-button--danger" onClick={async () => {
+                if (!window.confirm('Are you sure you want to remove this booking?')) return;
+                try {
+                  const { data } = await axios.delete(`${API_ORIGIN}/api/booking/${booking._id}`, { headers: { Authorization: `Bearer ${getToken()}` } });
+                  if (data?.success) { alert('Booking removed successfully'); fetchMyBookings(); }
+                  else alert(data?.message || 'Failed to remove booking');
+                } catch (err) { console.error(err); alert('Error removing booking'); }
+              }}>Remove booking</button>}
+            </div>
+          </div>
+        </article>;
+      })}
     </div>
-  </div>
-  )
+  </AccountPage>;
 }
 
 export default MyBookings

@@ -7,6 +7,7 @@ import './ClothCustomizer.css';
 import axios from 'axios';
 import { useAuth } from '../../AuthGuard/authGuard';
 import { GARMENTS } from './studio/garments';
+import { artworkPreview } from './studio/artworkPresets';
 
 import print1 from './customizer_preset_designs/print 1.jpg'
 import print2 from './customizer_preset_designs/print 2.jpg'
@@ -32,7 +33,7 @@ export default function AdminClothCustomizer() {
         const imageMap = [print1, print2, print3, print4, print5, print6];
         return {
             ...design,
-            preview: imageMap[index] || print1
+            preview: artworkPreview(design.id) || imageMap[index] || print1
         };
     }) || [];
 
