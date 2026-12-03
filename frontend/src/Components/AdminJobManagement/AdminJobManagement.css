@@ -239,19 +239,6 @@
     transform: translateY(-1px);
   }
 
-  /* Force override with higher specificity in the job actions area */
-  :where(.ui-page[data-page="recruitment"],.ui-page[data-page="jobs"]) .job-actions .edit-btn,
-:where(.ui-page[data-page="recruitment"],.ui-page[data-page="jobs"]) .job-actions .delete-btn {
-    background-color: #000000 !important;
-    color: #ffffff !important;
-    border: 2px solid #000000 !important;
-  }
-  :where(.ui-page[data-page="recruitment"],.ui-page[data-page="jobs"]) .job-actions .edit-btn:hover,
-:where(.ui-page[data-page="recruitment"],.ui-page[data-page="jobs"]) .job-actions .delete-btn:hover {
-    background-color: #333333 !important;
-    border-color: #333333 !important;
-  }
-
 /* Job Form Modal */
 :where(.ui-page[data-page="recruitment"],.ui-page[data-page="jobs"]) .job-form-overlay {
   position: fixed;

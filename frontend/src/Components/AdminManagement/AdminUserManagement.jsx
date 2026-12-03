@@ -5,7 +5,6 @@ import axios from 'axios';
 
 
 import { useAuth } from '../../AuthGuard/authGuard';
-import { useNavigate } from 'react-router-dom';
 import './AdminUserManagement.css';
 
 const statusLabels = {
@@ -24,7 +23,6 @@ const notificationLevels = [
 
 const AdminUserManagement = () => {
     const { currentUser } = useAuth();
-    const navigate = useNavigate();
 
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -232,15 +230,6 @@ const AdminUserManagement = () => {
                     {currentUser && (
                         <span className="admin-badge">Admin: {currentUser.username}</span>
                     )}
-                    <div className="header-nav-actions">
-                        <button
-                            type="button"
-                            className="header-nav-btn secondary"
-                            onClick={() => navigate(-1)}
-                        >
-                            <UIIcon className="bx bx-arrow-back"></UIIcon> Back
-                        </button>
-                    </div>
                 </header>
 
                 <section className="admin-panel">

@@ -97,7 +97,7 @@ exports.recordCollection = async (user, id) => {
     await Order.updateMany({ BookingID: booking._id, PaymentID: String(booking.paymentId) },
       { $set: { paymentStatus: 'completed', fulfillmentStatus: 'in_progress', status: 'processing' } }, { session });
     const remaining = await Order.exists({ PaymentID: String(booking.paymentId), paymentStatus: { $ne: 'completed' } }).session(session);
-    await Payment.updateOne({ _id: booking.paymentId }, { $set: { status: remaining ? 'processing' : 'completed' } }, { session });
+    await Payment.updateOne({ _id: booking.paymentId }, { $set: { status: remaining ? 'processing' : 'completed', ...(!remaining ? { paidAt: new Date() } : {}) } }, { session });
     return booking;
   });
 };

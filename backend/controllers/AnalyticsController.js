@@ -1,17 +1,18 @@
 const Order = require('../models/OrderModel');
 const ClothingItem = require('../models/ClothingItemModel');
 const Applicant = require('../models/ApplicantModel');
+const Payment = require('../models/PaymentDetailsModel');
 
 // Get overview analytics (revenue, orders, AOV)
 const getOverviewAnalytics = async (req, res) => {
   try {
-    const [result] = await Order.aggregate([
-      { $match: { status: { $ne: 'cancelled' } } },
-      { $group: { _id: null, totalRevenue: { $sum: '$Price' }, totalOrders: { $sum: 1 } } }
+    const [result] = await Payment.aggregate([
+      { $match: { status: { $nin: ['cancelled', 'failed'] } } },
+      { $group: { _id: null, totalRevenue: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, '$orderDetails.total', 0] } }, checkoutValue: { $sum: '$orderDetails.total' }, totalOrders: { $sum: 1 } } }
     ]);
     const totalRevenue = result?.totalRevenue || 0;
     const totalOrders = result?.totalOrders || 0;
-    const averageOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
+    const averageOrderValue = totalOrders > 0 ? result.checkoutValue / totalOrders : 0;
 
     res.json({
       totalRevenue,

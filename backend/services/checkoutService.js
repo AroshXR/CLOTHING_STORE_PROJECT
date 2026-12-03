@@ -162,7 +162,8 @@ function createCheckoutService({ models = defaults, transaction = runTransaction
           paymentDetails: { method: calculated.shippingMethod === 'collection' ? 'cash_on_collection' : 'cash_on_delivery' },
           orderDetails: { subtotal: calculated.subtotal, tax: calculated.tax, giftWrap: calculated.giftWrap,
             giftWrapFee: calculated.giftWrapFee, total: calculated.total, cartItems: calculated.items },
-          giftMessage: normalized.giftMessage, status: 'pending'
+          giftMessage: normalized.giftMessage, status: 'pending',
+          ...(/^[A-Z]{3}$/.test(process.env.STORE_CURRENCY || '') ? { currency: process.env.STORE_CURRENCY } : {})
         }], { session });
         const orderDocs = [];
         for (const item of calculated.items) {
@@ -261,11 +262,13 @@ function createCheckoutService({ models = defaults, transaction = runTransaction
       } else if (status === 'completed') {
         await models.Booking.updateMany({ paymentId: payment._id }, { $set: { paymentStatus: 'paid' } }, { session });
       }
-      await models.Payment.updateOne({ _id: id, status: payment.status }, { $set: { status }, $unset: { 'paymentDetails.cardDetails': 1 } }, { session });
+      const paymentChanges = { status, ...(status === 'completed' ? { paidAt: new Date() } : {}) };
+      await models.Payment.updateOne({ _id: id, status: payment.status }, { $set: paymentChanges, $unset: { 'paymentDetails.cardDetails': 1 } }, { session });
       const changes = { paymentStatus: status === 'processing' ? 'pending' : status };
       if (status === 'cancelled') Object.assign(changes, { status: 'cancelled', fulfillmentStatus: 'cancelled' });
       await models.Order.updateMany({ PaymentID: id }, { $set: changes }, { session });
       payment.status = status;
+      if (paymentChanges.paidAt) payment.paidAt = paymentChanges.paidAt;
       return payment;
     });
   }

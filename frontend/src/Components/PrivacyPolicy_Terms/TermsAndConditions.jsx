@@ -3,26 +3,10 @@ import React, { useEffect } from "react";
 import "./TermsAndConditions.css";
 import { useNavigate } from "react-router-dom";
 
-const TermsAndConditions = () => {
+export const TermsAndConditionsContent = () => {
   const { branding } = useBranding();
-    const navigate = useNavigate();
-
-    useEffect(() => {
-        window.scrollTo(0, 0); // auto-scroll to top
-    }, []);
-
     return (
-        <div className="tc-container">
-            <div className="tc-content">
-                <div className="tc-footer">
-                    <button
-                        className="tc-back-button"
-                        onClick={() => navigate(-1)}
-                    >
-                        ← Back
-                    </button>
-                </div>
-
+        <>
                 <header className="tc-header">
                     <h1>Terms and Conditions for {branding.name}</h1>
                     <p>Last updated: September 23, 2025</p>
@@ -115,6 +99,26 @@ const TermsAndConditions = () => {
                         </ul>
                     </section>
                 </section>
+        </>
+    );
+};
+
+const TermsAndConditions = () => {
+    const navigate = useNavigate();
+
+    useEffect(() => {
+        window.scrollTo(0, 0); // auto-scroll to top
+    }, []);
+
+    return (
+        <div className="tc-container">
+            <div className="tc-content">
+                <div className="tc-footer">
+                    <button className="tc-back-button" onClick={() => navigate(-1)}>
+                        ← Back
+                    </button>
+                </div>
+                <TermsAndConditionsContent />
             </div>
         </div>
     );

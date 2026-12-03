@@ -1,0 +1,31 @@
+@layer app-components {
+.owner-add-outfit {width:100%;min-width:0}
+.outfit-form {display:grid;gap:28px;width:100%;max-width:1100px;padding:28px;border:1px solid var(--ui-border);border-radius:var(--ui-radius)}
+.outfit-form-section {display:grid;gap:22px}
+.outfit-form-heading h2 {margin:0;font-size:22px}
+.outfit-form-heading p {margin:6px 0 0;font-size:14px}
+.outfit-image-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.outfit-form .outfit-image-upload {display:flex;flex-direction:column;gap:12px;padding:16px;border:1px dashed var(--ui-border);font-size:12px}
+.outfit-image-upload img {height:88px;width:100%;object-fit:contain}
+.outfit-image-upload span {min-height:36px}
+.outfit-form-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.outfit-form-grid--two {grid-template-columns:repeat(2,minmax(0,1fr))}
+.outfit-form-section>label,.outfit-form-grid>label {display:flex;flex-direction:column;gap:8px;min-width:0}
+.outfit-form :is(input,select,textarea) {margin-top:0}
+.outfit-form-actions {display:flex;justify-content:flex-end;padding-top:22px;border-top:1px solid var(--ui-border)}
+@media(max-width:1100px) {.outfit-image-grid {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px) {
+  .outfit-form {padding:20px;gap:24px}
+  .outfit-form-grid,.outfit-form-grid--two {grid-template-columns:minmax(0,1fr);gap:20px}
+  .outfit-image-grid {grid-template-columns:minmax(0,1fr)}
+  .outfit-image-upload span {min-height:0}
+  .outfit-form-actions button {width:100%}
+}
+}
+@layer app-theme {
+.ui-app[data-theme] .owner-add-outfit .outfit-form {background:var(--theme-surface);color:var(--theme-ink);border-color:var(--theme-border)}
+.ui-app[data-theme] .outfit-form .outfit-image-upload {background:var(--theme-page);color:var(--theme-ink);border-color:var(--theme-border)}
+.ui-app[data-theme] .outfit-form input[type=file] {background:transparent;color:var(--theme-muted);padding:0;border:0;min-height:0;font-size:12px}
+.ui-app[data-theme] .outfit-form input[type=file]::file-selector-button {padding:8px;margin:0 8px 6px 0;border:1px solid var(--theme-border);border-radius:var(--ui-radius);background:var(--theme-raised);color:var(--theme-ink);font:inherit;cursor:pointer}
+.ui-app[data-theme] .outfit-form .outfit-form-actions {border-color:var(--theme-border)}
+}

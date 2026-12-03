@@ -6,8 +6,8 @@ async function createAdmin({ username, email, address, password }) {
   if (typeof username !== 'string' || !username.trim() || username.length > 80 ||
       typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
       typeof address !== 'string' || !address.trim() ||
-      typeof password !== 'string' || password.length < 12 || Buffer.byteLength(password) > 72) {
-    throw new Error('Provide a name, valid email, address, and password of at least 12 characters and at most 72 bytes.');
+      typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 72) {
+    throw new Error('Provide a name, valid email, address, and password of at least 8 characters and at most 72 bytes.');
   }
   const identity = { username: username.trim(), email: email.trim().toLowerCase() };
   if (await User.exists({ $or: [{ username: identity.username }, { email: identity.email }] })) {
@@ -33,7 +33,7 @@ async function run() {
     const username = await ask('Administrator username: ');
     const email = await ask('Administrator email: ');
     const address = await ask('Business address: ');
-    const password = await ask('Password (at least 12 characters): ', true);
+    const password = await ask('Password (at least 8 characters): ', true);
     if (password !== await ask('Confirm password: ', true)) throw new Error('Passwords do not match.');
     await mongoose.connect(process.env.MONGODB_URI, { dbName: process.env.MONGODB_DBNAME, serverSelectionTimeoutMS: 30000 });
     await createAdmin({ username, email, address, password });

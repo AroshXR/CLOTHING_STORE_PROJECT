@@ -63,6 +63,9 @@ const orderSchema = new Schema({
     fulfillmentStatus: { type: String, enum: statuses, default: 'pending' }
 });
 
+orderSchema.index({ CreatedAt: -1 });
+orderSchema.index({ PaymentID: 1 });
+
 module.exports = mongoose.model(
     "Order",
     orderSchema

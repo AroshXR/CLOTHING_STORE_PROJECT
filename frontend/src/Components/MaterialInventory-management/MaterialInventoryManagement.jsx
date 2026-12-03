@@ -3,10 +3,8 @@ import { API_BASE_URL as API_ORIGIN, apiFetch as fetch } from '../../config/api'
 
 import "./MaterialInventoryManagement.css"
 import { useState, useEffect, useMemo, useRef } from "react"
-import { useNavigate } from "react-router-dom"
 
 export default function MaterialInventoryManagement() {
-  const navigate = useNavigate()
   const successTimerRef = useRef(null)
   const errorTimerRef = useRef(null)
   useEffect(() => () => {
@@ -362,41 +360,6 @@ export default function MaterialInventoryManagement() {
 
       <div className="dashboard-header">
         <h1>Material Inventory Management</h1>
-
-        {/* Back Button */}
-        <div className="back-button-container" style={{
-          marginTop: '20px',
-          marginBottom: '20px',
-          position: 'relative',
-          zIndex: 1000,
-          display: 'block',
-          width: 'fit-content'
-        }}>
-          <button
-            className="back-button"
-            onClick={() => navigate(-1)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              cursor: 'pointer',
-              transition: 'all 0.3s ease',
-              position: 'relative',
-              zIndex: 1001
-            }}
-            onMouseEnter={(e) => {
-              e.target.style.background = '#333';
-              e.target.style.color = '#fff';
-            }}
-            onMouseLeave={(e) => {
-              e.target.style.background = '#ffffff';
-              e.target.style.color = '#333';
-            }}
-          >
-            <span>←</span>
-            <span>Back</span>
-          </button>
-        </div>
 
         {successMessage && (
           <div style={{

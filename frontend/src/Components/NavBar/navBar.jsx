@@ -27,7 +27,7 @@ export default function NavBar() {
   const signOut = () => { logout(); setOpen(false); navigate('/login'); };
   return <header className="site-navigation" ref={nav}>
     <div className="site-navigation__inner">
-      <Link to="/home" className="site-navigation__brand" aria-label="Home"><SiteBrand /><small>INDIVIDUAL BY DESIGN</small></Link>
+      <Link to={loggedIn ? '/home' : '/'} className="site-navigation__brand" aria-label="Home"><SiteBrand /><small>INDIVIDUAL BY DESIGN</small></Link>
       <button type="button" className="site-navigation__toggle" aria-expanded={open} aria-controls="site-navigation-panel" onClick={() => setOpen(value => !value)}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d={open ? 'M6 6l12 12M6 18L18 6' : 'M4 6h16M4 12h16M4 18h16'} /></svg>
         <span>{open ? 'Close menu' : 'Menu'}</span>

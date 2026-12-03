@@ -3,7 +3,7 @@ import { API_BASE_URL as API_ORIGIN } from '../../config/api';
 import MediaImage from '../MediaImage';
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../AuthGuard/authGuard';
 import AccountPage from '../Editorial/AccountPage';
 
@@ -587,6 +587,7 @@ const UserAccount = () => {
                                         <th>Item</th><th>Status</th><th>Payment</th>
                                         <th>Total</th>
                                         <th>Date</th>
+                                        <th>Details</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -596,6 +597,7 @@ const UserAccount = () => {
                                             <td>{o.itemSnapshot?.name || o.DesignID?.clothingType || 'Clothing order'}</td><td className={`orderStatus ${String(o.status || '').toLowerCase()}`}>{o.fulfillmentStatus || o.status || '-'}</td><td>{o.paymentStatus || 'pending'}</td>
                                             <td>{Number(o.Price ?? o.price ?? 0).toFixed(2)}</td>
                                             <td>{o.CreatedAt || o.createdAt}</td>
+                                            <td><Link className="account-button account-button--outline" to={'/orders/' + encodeURIComponent(o._id || o.OrderID)} aria-label={'View order ' + (o.OrderID || o._id)}>View details</Link></td>
                                         </tr>
                                     ))}
                                 </tbody>

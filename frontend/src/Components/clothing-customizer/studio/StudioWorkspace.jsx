@@ -24,7 +24,7 @@ function Camera({ view, reset, framing, clothingType }) {
   }, [view, reset, camera, framing, clothingType, size.width, size.height]);
   return <OrbitControls ref={controls} makeDefault enablePan={false} minDistance={.8} maxDistance={8} minPolarAngle={.45} maxPolarAngle={2.6} />;
 }
-export default function StudioWorkspace({ design, panel, selected, onMove, onEnd, viewMode }) {
+export default function StudioWorkspace({ design, panel, selected, onMove, onEnd, viewMode, readOnly = false }) {
   const resources = useGarment(design), renderer = useRef();
   const [cameraView, setCameraView] = useState(panel), [reset, setReset] = useState(0), [downloadError, setDownloadError] = useState('');
   useEffect(() => setCameraView(panel), [panel]);
@@ -34,7 +34,7 @@ export default function StudioWorkspace({ design, panel, selected, onMove, onEnd
       link.href = renderer.current.domElement.toDataURL('image/png'); link.click(); setDownloadError('');
     } catch (_) { setDownloadError('Preview download is unavailable. Try again after the artwork has loaded.'); }
   }
-  return <section className="studio-workspace" aria-label="Live design preview">
+  return <section className="studio-workspace" aria-label={readOnly ? 'Ordered item 3D preview' : 'Live design preview'}>
     <div className="studio-workspace-tools"><div className="studio-segment" aria-label="Camera view">{(['hood','brim','band'].includes(panel) ? [panel,'front','back','angle'] : ['front','back','angle']).map(view => <button key={view} aria-pressed={cameraView === view} onClick={() => { setCameraView(view); setReset(value => value + 1); }}>{['hood','brim','band'].includes(view) ? panelLabel(view) + ' view' : view === 'angle' ? '3/4 view' : view === 'front' ? 'Front view' : 'Back view'}</button>)}</div>
       <div className="studio-tool-actions"><button title="Reset camera" aria-label="Reset camera" onClick={() => setReset(value => value + 1)}><RotateCcw size={16} /></button><button onClick={download} disabled={resources.loading || !!resources.error || viewMode === 'layout'}><Download size={16} /> Save preview</button></div>
     </div>
@@ -47,7 +47,7 @@ export default function StudioWorkspace({ design, panel, selected, onMove, onEnd
           <Garment resources={resources} /><Camera view={cameraView} reset={reset} framing={resources.framing} clothingType={design.clothingType} />
         </Canvas><p className="studio-stage-hint">Drag to rotate · Scroll to zoom</p>
       </div>
-      <PrintLayout resources={resources} panel={panel} selected={selected} onMove={onMove} onEnd={onEnd} />
+      {!readOnly && <PrintLayout resources={resources} panel={panel} selected={selected} onMove={onMove} onEnd={onEnd} />}
     </div>
     {resources.loading && <p className="studio-preview-status" role="status">Loading artwork…</p>}
     {(resources.error || downloadError) && <p className="studio-error" role="alert">{resources.error || downloadError}</p>}

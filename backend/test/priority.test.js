@@ -159,9 +159,10 @@ test('buyers can retain the monochrome theme or explicitly select their custom b
   assert.equal((await request('PUT', '/site-settings', people.admin, { appearanceMode: 'unknown' })).status, 400);
 });
 
-test('the buyer bootstrap creates a hashed admin account and never promotes an existing account', async () => {
+test('the buyer bootstrap accepts an 8-character password, hashes it, and never promotes an existing account', async () => {
   const { createAdmin } = require('../create-admin');
-  const password = 'BuyerAdminTestPassword';
+  const password = 'Admin123';
+  await assert.rejects(createAdmin({ username: 'buyer-admin', email: 'buyer@example.com', address: 'Store address', password: password.slice(0, 7) }), /at least 8 characters/);
   const account = await createAdmin({ username: 'buyer-admin', email: 'buyer@example.com', address: 'Store address', password });
   assert.equal(account.type, 'Admin');
   assert.equal(account.role, 'admin');
@@ -307,6 +308,7 @@ test('only the owning outfit owner can record cash collection', async () => {
   assert.equal((await request('POST', endpoint, people.owner, {})).status, 200);
   assert.equal((await Booking.findById(f.booking._id)).paymentStatus, 'paid');
   assert.equal((await Payment.findOne()).status, 'completed');
+  assert.ok((await Payment.findOne()).paidAt instanceof Date);
 });
 
 test('partial cash collection blocks cancellation and admin receipt preserves fulfillment', async () => {
@@ -320,6 +322,7 @@ test('partial cash collection blocks cancellation and admin receipt preserves fu
   assert.equal((await Booking.findById(f.booking._id)).paymentStatus, 'paid');
   assert.equal((await Product.findById(f.product._id)).stock, 3);
   assert.equal((await request('PATCH', '/payment/' + payment._id + '/status', people.admin, { status: 'completed' })).status, 200);
+  assert.ok((await Payment.findById(payment._id)).paidAt instanceof Date);
   assert.equal((await Order.findOne({ itemType: 'custom' })).fulfillmentStatus, 'pending');
   const stats = await request('GET', '/payment/statistics', people.admin);
   assert.equal(stats.status, 200);
