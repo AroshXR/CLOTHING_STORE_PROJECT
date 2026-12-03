@@ -13,6 +13,7 @@ import './ui.css';
 import '@fontsource-variable/syne';
 import './fashion-theme.css';
 import './Theme.css';
+import './AdminTheme.css';
 
 export function pageForPath(pathname) {
   return pages.find(page => matchPath({ path: page.path, end: true }, pathname)) || { id: 'not-found', layout: 'content' };

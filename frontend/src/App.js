@@ -23,6 +23,7 @@ const AdminApplicantDetail = lazy(() => import('./Components/AdminApplicantManag
 const AdminPanel = lazy(() => import('./Components/AdminPanel/AdminPanel'));
 const Contact = lazy(() => import('./Components/Editorial/Contact'));
 const OrderManagement = lazy(() => import('./Components/OrderManagement/OrderManagement'));
+const OrderDetails = lazy(() => import('./pages/OrderDetails'));
 const PaymentManagement = lazy(() => import('./Components/PaymentManagement/PaymentManagement'));
 const PaymentDetailsDisplay = lazy(() => import('./Components/PaymentDetailsDisplay/PaymentDetailsDisplay'));
 const SupplierManagement = lazy(() => import('./Components/Supplier-management/SupplierManagement'));
@@ -37,7 +38,7 @@ const Outlet = lazy(() => import('./Components/Outlet/Outlet'));
 const OutletDetail = lazy(() => import('./Components/Outlet/OutletDetail'));
 const AdminOutlet = lazy(() => import('./Components/AdminOutlet/AdminOutlet'));
 const ClothingInventoryManagement = lazy(() => import('./Components/ClothingInventoryManagement/ClothingInventoryManagement'));
-const OrderSummaryPage = lazy(() => import('./Components/OrderManagement/OrderSummaryPage'));
+const OrderSummaryPage = lazy(() => import('./pages/admin/AdminAnalytics'));
 const BookingReport = lazy(() => import('./pages/admin/BookingReport'));
 const LearnMore = lazy(() => import('./Components/LearnMore/LearnMore'));
 
@@ -54,7 +55,7 @@ const ManageOutfits = lazy(() => import('./pages/owner/ManageOutfits'));
 const ManageBookings = lazy(() => import('./pages/owner/ManageBookings'));
 const Reports = lazy(() => import('./pages/owner/Reports'));
 
-const AdminHub = lazy(() => import('./Components/AdminHub/AdminHub'));
+const AdminHub = lazy(() => import('./pages/admin/AdminAnalytics'));
 const AdminCustomOrders = lazy(() => import('./pages/admin/CustomOrders'));
 const AdminCustomOrderDetail = lazy(() => import('./pages/admin/CustomOrderDetail'));
 const AdminClothCustomizer = lazy(() => import('./Components/clothing-customizer/admin-cloth-customizer'));
@@ -67,7 +68,7 @@ function App() {
         <Route path="/admin/site-settings" element={<ProtectedRoute allowedUserTypes="Admin"><SiteSettings /></ProtectedRoute>} />
         {/* Public routes */}
         <Route path="/" element={<Splash />} />
-        <Route path="/home" element={<HomeLanding />} />
+        <Route path="/home" element={<ProtectedRoute><HomeLanding /></ProtectedRoute>} />
         <Route path="/about" element={<About />} />
         <Route path="/learn-more" element={<LearnMore />} />
         <Route path="/login" element={<LoginPage />} />
@@ -126,6 +127,7 @@ function App() {
             </ProtectedRoute>
           )}
         />
+        <Route path="/orders/:id" element={<ProtectedRoute allowedUserTypes={["Customer", "Applicant", "Admin"]}><OrderDetails /></ProtectedRoute>} />
         <Route
           path="/paymentDetails"
           element={(

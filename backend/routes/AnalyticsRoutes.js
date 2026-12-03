@@ -2,6 +2,9 @@ const express = require('express');
 const router = express.Router();
 const { protect, adminOnly } = require('../middleware/auth');
 router.use(protect, adminOnly);
+const adminAnalytics = require('../controllers/AdminAnalyticsController');
+router.get('/dashboard', adminAnalytics.dashboard);
+router.get('/reports', adminAnalytics.report);
 const {
   getOverviewAnalytics,
   getStockAnalytics,

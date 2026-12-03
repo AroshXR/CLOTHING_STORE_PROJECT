@@ -1,0 +1,40 @@
+@layer app-components {
+.order-details-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;padding-bottom:28px;margin-bottom:28px;border-bottom:1px solid var(--theme-border)}
+.order-details-heading strong{display:block;font-size:15px;overflow-wrap:anywhere;margin-top:10px}
+.order-details-heading p{font-size:12px;margin:8px 0 0}
+.order-details-status{padding:9px 13px;background:var(--theme-raised);color:var(--theme-ink);border:1px solid var(--theme-border);font-size:12px;white-space:nowrap}
+.order-details-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start;gap:28px}
+.order-details-preview{min-width:0}
+.ui-app .ui-page .order-details-card{padding:28px;background:var(--theme-page);color:var(--theme-ink);border:1px solid var(--theme-border);min-width:0}
+.ui-app .ui-page .order-details-card h2{font-size:clamp(24px,2.4vw,36px);line-height:1.15;margin:14px 0 24px;overflow-wrap:anywhere}
+.ui-app .ui-page .order-details-card h3{font-family:Arial,sans-serif;font-size:12px;line-height:1.5;letter-spacing:.04em;margin:24px 0 12px}
+.ui-app .ui-page .order-details-card p,.order-details-card address{font-size:13px;line-height:1.8;font-style:normal;overflow-wrap:anywhere}
+.order-details-facts{margin:0;font-size:12px}
+.order-details-facts>div{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:12px 0;border-bottom:1px solid var(--theme-border)}
+.order-details-facts dt{flex-shrink:0}
+.order-details-facts dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.order-details-facts .order-item-total{font-size:17px;font-weight:600}
+.order-design-details{margin-top:24px}
+.order-design-details ul{padding-left:18px;list-style:disc;font-size:12px;line-height:1.8}
+.order-details-secondary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:28px}
+.order-item-photo{min-height:360px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:var(--theme-raised);color:var(--theme-ink);border:1px solid var(--theme-border)}
+.order-item-photo img{width:100%;height:420px;object-fit:contain}
+.order-item-photo .garment-illustration{width:100%;max-width:360px;height:360px}
+.ui-app .ui-page .order-preview-caption{font-size:11px;line-height:1.7;color:var(--theme-muted);margin:15px 0 0}
+.order-preview-fallback{padding:16px;border:1px solid var(--theme-border);background:var(--theme-page)}
+.order-preview-fallback p{font-size:12px}
+.order-preview-panels{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.ui-app .ui-page .order-design-preview .order-preview-panels button{min-height:38px;padding:9px 12px;font-size:10px;background:transparent;color:var(--theme-ink);border-color:var(--theme-border)}
+.ui-app .ui-page .order-design-preview .order-preview-panels button[aria-pressed=true]{background:var(--theme-button);color:var(--theme-button-ink);border-color:var(--theme-button)}
+.ui-app .ui-page .order-design-preview .studio-workspace{position:relative;top:auto;z-index:auto;border-radius:0;box-shadow:none;background:var(--theme-page);border-color:var(--theme-border)}
+.order-design-preview .studio-views--3d{height:490px}
+.order-design-preview .studio-model-view{touch-action:none}
+.order-design-preview .studio-preview-footer{flex-wrap:wrap}
+.order-design-preview .studio-preview-footer>span:first-child{color:var(--theme-muted)}
+@media(max-width:1000px){.order-details-grid{grid-template-columns:1fr}.order-design-preview .studio-views--3d{height:460px}}
+@media(max-width:600px){.order-details-heading{flex-direction:column;gap:16px}.order-details-secondary{grid-template-columns:1fr;gap:20px}.ui-app .ui-page .order-details-card{padding:22px 18px}.order-details-grid{gap:20px}.order-design-preview .studio-views--3d{height:340px}.order-item-photo{min-height:280px}.order-item-photo img{height:300px}.order-details-facts>div{gap:12px}.order-details-facts dt{flex-shrink:1}}
+}
+@layer app-theme {
+.ui-app[data-theme] .order-design-preview .studio-tool-actions button{background:var(--theme-raised);color:var(--theme-ink);border-color:var(--theme-border)}
+.ui-app[data-theme] .order-design-preview .studio-preview-status{background:var(--theme-raised);color:var(--theme-muted);border-color:var(--theme-border)}
+}

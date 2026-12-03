@@ -1,0 +1,88 @@
+@layer app-theme {
+/* Management screens use the same theme tokens as the storefront and dashboard. */
+.ui-app[data-theme] .ui-page[data-page="cash-payments"] :is(.modal-content,.modal-body,.details-section,.filters-section,.payments-table-container) {
+  background:var(--theme-surface);color:var(--theme-ink);border-color:var(--theme-border);box-shadow:none;
+}
+.ui-app[data-theme] .ui-page[data-page="cash-payments"] :is(.modal-header,.modal-footer) {
+  background:var(--theme-raised);color:var(--theme-ink);border-color:var(--theme-border);border-radius:0;
+}
+.ui-app[data-theme] .ui-page[data-page="cash-payments"] :is(.details-section h3,.details-grid div,.details-grid strong,.stat-number,.page-info,.no-data) {
+  color:var(--theme-ink);border-color:var(--theme-border);
+}
+.ui-app[data-theme] .ui-page[data-page="cash-payments"] .modal-footer {flex-wrap:wrap;gap:10px}
+.ui-app[data-theme] .ui-page[data-page="cash-payments"] .error-message {
+  background:var(--theme-raised);color:var(--theme-danger);border-color:var(--theme-danger);
+}
+.ui-app[data-theme] .ui-page[data-page="cash-payments"] .btn-delete {color:var(--theme-danger);border-color:var(--theme-danger)}
+.ui-app[data-theme] .ui-page[data-page="cash-payments"] .status-badge {
+  background:var(--theme-raised);color:var(--theme-ink);border-color:var(--theme-border);
+}
+.ui-app[data-theme] .ui-page[data-page="cash-payments"] .status-completed {color:var(--theme-good)}
+.ui-app[data-theme] .ui-page[data-page="cash-payments"] :is(.status-cancelled,.status-failed) {color:var(--theme-danger)}
+
+.ui-app[data-theme] .ui-page[data-page="clothing-inventory"] :is(.inventory-form,.inventory-item,.inventory-filters,.summary-card) {
+  background:var(--theme-surface);color:var(--theme-ink);border:1px solid var(--theme-border);border-radius:var(--ui-radius);box-shadow:none;
+}
+.ui-app[data-theme] .ui-page[data-page="clothing-inventory"] :is(.form-header,.form-actions) {border-color:var(--theme-border)}
+.ui-app[data-theme] .ui-page[data-page="clothing-inventory"] .inventory-form {max-width:800px}
+.ui-app[data-theme] .ui-page[data-page="clothing-inventory"] :is(.meta-item,.summary-card h4) {color:var(--theme-muted)}
+.ui-app[data-theme] .ui-page[data-page="clothing-inventory"] .summary-number {color:var(--theme-ink)}
+.ui-app[data-theme] .ui-page[data-page="clothing-inventory"] :is(.error-text,.summary-number.danger) {color:var(--theme-danger)}
+.ui-app[data-theme] .ui-page[data-page="clothing-inventory"] .inventory-form :is(input,textarea,select):focus {
+  border-color:var(--theme-ink);outline:2px solid var(--theme-ink);outline-offset:2px;box-shadow:none;
+}
+.ui-app[data-theme] .ui-page[data-page="clothing-inventory"] .checkbox-item {display:inline-flex;align-items:center;gap:8px;color:var(--theme-ink)}
+.ui-app[data-theme] .ui-page[data-page="clothing-inventory"] .checkbox-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:8px}
+.ui-app[data-theme] .ui-page[data-page="clothing-inventory"] .checkbox-item {margin:0}
+.ui-app[data-theme] .ui-page[data-page="clothing-inventory"] .checkbox-item input {margin:0}
+.ui-app[data-theme] .ui-page[data-page="clothing-inventory"] input[type=checkbox] {accent-color:var(--theme-button)}
+
+/* These screens also render inside the recruitment workspace's tabs. */
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) :is(.admin-panel,.admin-panel__content,.admin-applicants,.admin-job-management,.reports) {
+  background:var(--theme-page);color:var(--theme-ink);box-shadow:none;
+}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) :is(.admin-header,.admin-applicants__header,.reports__header) {
+  background:transparent;color:var(--theme-ink);box-shadow:none;border-radius:0;border-bottom:1px solid var(--theme-border);
+}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) :is(.admin-applicants__filters,.admin-applicants__table,.inline-scheduler,.detail__card,.notification-item,.jobs-list,.job-card,.job-form-modal,.modal__content,.loading-message,.summary-card,.reports__section) {
+  background:var(--theme-surface);color:var(--theme-ink);border:1px solid var(--theme-border);border-radius:var(--ui-radius);box-shadow:none;
+}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) :is(.table__head,.job-form-modal .form-header,.inline-scheduler__header,.modal__header,.modal__footer) {
+  background:var(--theme-raised);color:var(--theme-ink);border-color:var(--theme-border);border-radius:0;
+}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) :is(.table__row,.job-header,.form-actions,.reports__section h3,.admin-panel__tabs,.detail__row) {border-color:var(--theme-border)}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) .table__row:nth-child(odd) {background:var(--theme-raised)}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) .table__row:hover {background:var(--theme-soft)}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) :is(.admin-applicants__info,.interview-badge,.detail__row>span,.notification-time,.empty-state,.reports-loading) {color:var(--theme-muted)}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) :is(.table__row a,.job-details .ui-icon,.summary-number) {color:var(--theme-ink)}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) :is(.status-chip,.status,.pill,.summary-card__icon,.level-badge) {
+  background:var(--theme-raised);color:var(--theme-ink);border-color:var(--theme-border);
+}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) :is(.status-approved,.status-active,.pill--approved,.summary-card__icon.approved,.level-badge.success) {color:var(--theme-good)}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) :is(.status-rejected,.status-closed,.pill--rejected,.summary-card__icon.rejected,.level-badge.error,.admin-applicants__error,.reports-error) {color:var(--theme-danger)}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) :is(.admin-applicants__feedback,.notification-item.unread,.notification-item.read) {
+  background:var(--theme-raised);border-color:var(--theme-border);color:var(--theme-ink);
+}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) .admin-applicants__feedback.success {color:var(--theme-good)}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) :is(.admin-applicants__feedback.error,.error-message) {background:var(--theme-raised);color:var(--theme-danger);border-color:var(--theme-danger)}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) :is(button,.btn):hover {background:var(--theme-soft);color:var(--theme-ink);border-color:var(--theme-border);box-shadow:none}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) :is(.header-nav-btn.primary,.add-job-btn,.btn--primary,button[type=submit],.tab-btn.active) {
+  background:var(--theme-button);color:var(--theme-button-ink);border-color:var(--theme-button);
+}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) :is(.btn--approve,.btn--reject,.btn--schedule) {width:auto;min-height:36px;height:auto}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) .btn--approve {color:var(--theme-good);border-color:var(--theme-good)}
+.ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="applicants"],[data-page="applicant-detail"],[data-page="jobs"]) :is(.btn--reject,.remove-btn) {color:var(--theme-danger);border-color:var(--theme-danger)}
+.ui-app[data-theme] .ui-page[data-page="recruitment"] :is(.position-table__head,.interview-table__head,.pending-table__head)>div {
+  background:var(--theme-raised);color:var(--theme-ink);border-color:var(--theme-border);border-radius:var(--ui-radius);
+}
+.ui-app[data-theme] .ui-page[data-page="recruitment"] :is(.position-table__row,.interview-table__row,.pending-table__row)>div {border-color:var(--theme-border)}
+.ui-app[data-theme] .ui-page[data-page="recruitment"] :is(.progress,.position-bar) {background:var(--theme-soft)}
+.ui-app[data-theme] .ui-page[data-page="recruitment"] :is(.progress__bar.approved,.position-bar__segment.approved) {background:var(--theme-good)}
+.ui-app[data-theme] .ui-page[data-page="recruitment"] :is(.progress__bar.rejected,.position-bar__segment.rejected) {background:var(--theme-danger)}
+.ui-app[data-theme] .ui-page[data-page="recruitment"] .position-bar__segment.pending {background:var(--theme-muted)}
+.ui-app[data-theme] .ui-page[data-page="recruitment"] .reports__actions {flex-wrap:wrap}
+@media(max-width:760px) {
+  .ui-app[data-theme] .ui-page:is([data-page="recruitment"],[data-page="jobs"]) .jobs-grid {grid-template-columns:minmax(0,1fr)}
+  .ui-app[data-theme] .ui-page[data-page="recruitment"] .admin-panel__tabs {flex-wrap:wrap}
+}
+}

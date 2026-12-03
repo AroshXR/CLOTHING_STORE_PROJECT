@@ -8,12 +8,9 @@ const { runTransaction } = require('../services/checkoutService');
 const { statuses: states, pendingStatuses, normalizeStatus, nextStates } = require('../config/production');
 const checkId = id => { if (!mongoose.isValidObjectId(id)) throw new HttpError(400, 'Invalid order ID'); };
 const populate = query => query.populate('customerId', 'username email');
-const RETIRED_FIELDS = ['assignedTailor', 'assignedAt', 'payoutAmount', 'paidOutAt'];
-const sanitizeLeanOrder = doc => {
-  if (!doc) return doc;
-  const cleaned = { ...doc, status: normalizeStatus(doc.status) };
-  for (const field of RETIRED_FIELDS) delete cleaned[field];
-  return cleaned;
+const publicOrder = order => {
+  const { assignedTailor, assignedAt, payoutAmount, paidOutAt, ...value } = order;
+  return { ...value, status: normalizeStatus(value.status) };
 };
 
 async function authorizedOrder(user, id) {
@@ -32,12 +29,12 @@ exports.listAll = async (req, res) => {
     query.status = req.query.status === 'pending' ? { $in: pendingStatuses } : req.query.status;
   }
   if (req.query.id) { checkId(req.query.id); query._id = req.query.id; }
-  const docs = (await populate(CustomOrder.find(query).sort({ createdAt: -1 })).lean()).map(sanitizeLeanOrder);
-  res.json({ status: 'ok', count: docs.length, data: docs });
+  const docs = await populate(CustomOrder.find(query).sort({ createdAt: -1 })).lean();
+  res.json({ status: 'ok', count: docs.length, data: docs.map(publicOrder) });
 };
 exports.listMine = async (req, res) => {
-  const docs = (await populate(CustomOrder.find({ customerId: req.user._id }).sort({ createdAt: -1 })).lean()).map(sanitizeLeanOrder);
-  res.json({ status: 'ok', count: docs.length, data: docs });
+  const docs = await populate(CustomOrder.find({ customerId: req.user._id }).sort({ createdAt: -1 })).lean();
+  res.json({ status: 'ok', count: docs.length, data: docs.map(publicOrder) });
 };
 exports.getOne = async (req, res) => res.json({ status: 'ok', data: await authorizedOrder(req.user, req.params.id) });
 exports.updateStatus = async (req, res) => {

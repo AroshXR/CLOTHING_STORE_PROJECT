@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import axios from 'axios';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../AuthGuard/authGuard';
@@ -7,6 +8,7 @@ import { cartRequest, clearPurchasedCart } from '../../utils/checkoutCart';
 import MediaImage from '../MediaImage';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Banknote, Check, CheckCircle2, ShoppingBag, Truck } from 'lucide-react';
 import GarmentIllustration from '../clothing-customizer/studio/GarmentIllustration';
+import { TermsAndConditionsContent } from '../PrivacyPolicy_Terms/TermsAndConditions';
 import '../Editorial/Editorial.css';
 import '../Editorial/Commerce.css';
 import './CashCheckout.css';
@@ -102,7 +104,7 @@ export default function CheckoutPage() {
       <CheckCircle2 size={42} strokeWidth={1.3} aria-hidden="true" /><span className="ed-kicker">ORDER CONFIRMED</span>
       <h2>Thank you for your order</h2><p>Cash payment is due on delivery or collection.</p>
       <div className="cash-success-total"><span>Order total</span><strong>{amount(result.total)}</strong></div>
-      <ul className="cash-confirmed-orders">{result.orders.map(order => <li key={order._id}><span>{order.itemName}</span><small>{order.orderId}</small></li>)}</ul>
+      <ul className="cash-confirmed-orders">{result.orders.map(order => <li key={order._id}><div><span>{order.itemName}</span><small>{order.orderId}</small></div><Link className="cash-back-link" to={'/orders/' + encodeURIComponent(order._id || order.orderId)} aria-label={'View order details for ' + order.itemName}>View details <ArrowUpRight size={16} aria-hidden="true" /></Link></li>)}</ul>
       <div className="cash-success-actions"><Link className="cash-button" to="/user/account">View my orders <ArrowUpRight size={17} /></Link><Link className="cash-back-link" to="/outlet">Continue shopping <ArrowRight size={16} /></Link></div>
     </div></section> : <div className="cash-body ed-pad">
       <ol className="cash-steps" aria-label="Checkout progress">{['Contact', 'Delivery and payment', 'Review'].map((name, index) =>
@@ -133,7 +135,17 @@ export default function CheckoutPage() {
             <p className="cash-form-intro">Check the details below before placing your order.</p>
             <div className="cash-review"><section><h3>Your contact details</h3><p>{details.firstName} {details.lastName}<br />{details.email}<br />{details.phone}</p></section><section><h3>{collection ? 'Collection & payment' : 'Delivery & payment'}</h3>{!collection && <p>{details.address}<br />{details.city}, {details.state}, {details.zipCode}<br />{details.country}</p>}<p>{collection ? 'Cash on collection' : 'Cash on delivery'}{giftWrap && <><br />Gift wrapping added</>}</p></section></div>
             <button className="cash-edit-details" type="button" onClick={() => setStep(1)} disabled={submitting}>Edit contact details <ArrowUpRight size={14} /></button>
-            <label className="cash-check cash-terms"><input type="checkbox" required /><span>I agree to the <Link to="/terms" target="_blank" rel="noreferrer">terms and conditions</Link>.</span></label>
+            <Dialog.Root>
+              <label className="cash-check cash-terms"><input type="checkbox" required /><span>I agree to the <Dialog.Trigger asChild><button type="button" className="cash-terms-link">terms and conditions</button></Dialog.Trigger>.</span></label>
+              <Dialog.Portal>
+                <Dialog.Overlay className="cash-terms-overlay" />
+                <Dialog.Content className="cash-terms-dialog" aria-describedby={undefined}>
+                  <Dialog.Title className="sr-only">Terms and conditions</Dialog.Title>
+                  <div className="cash-terms-dialog-body"><TermsAndConditionsContent /></div>
+                  <div className="cash-terms-dialog-actions"><Dialog.Close asChild><button type="button" className="cash-terms-return"><ArrowLeft size={16} aria-hidden="true" />Back to checkout</button></Dialog.Close></div>
+                </Dialog.Content>
+              </Dialog.Portal>
+            </Dialog.Root>
           </>}
           <div className="cash-actions">
             {step > 1 && <button type="button" onClick={() => setStep(step - 1)} disabled={submitting}><ArrowLeft size={16} />Back</button>}

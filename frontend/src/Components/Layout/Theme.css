@@ -54,13 +54,14 @@ html[data-theme],html[data-theme] body{background:var(--theme-frame);color:var(-
 .ui-app[data-theme] .ed-page .account-feedback{background:var(--theme-raised);color:var(--theme-ink)}
 .ui-app[data-theme] .ed-page :is(.ed-commerce-feedback,[role=alert],.form-feedback.error){background:var(--theme-raised);color:var(--theme-danger);border-color:var(--theme-danger)}
 .ui-app[data-theme] .ed-page .form-feedback.success{background:var(--theme-raised);color:var(--theme-good);border-color:var(--theme-border)}
-.ui-app[data-theme] .ed-account button:not(.danger):not(.account-button--danger):not(.account-button--outline):not(.header-nav-btn):not(.notification-action-btn):not(.notification-expand-btn){background:var(--theme-button);color:var(--theme-button-ink);border-color:var(--theme-button)}
+.ui-app[data-theme] .ed-account button:not(.danger):not(.account-button--danger):not(.account-button--outline):not(.header-nav-btn):not(.notification-action-btn):not(.notification-expand-btn):not(:where(.order-design-preview button)){background:var(--theme-button);color:var(--theme-button-ink);border-color:var(--theme-button)}
 .ui-app[data-theme] .ed-account :is(.notification-action-btn,.notification-expand-btn){background:transparent;color:var(--theme-ink);border-color:var(--theme-border)}
 .ui-app[data-theme] .ed-account :is(.orderTable,.orderTable th,.orderTable td){background:transparent;color:var(--theme-ink)}
 .ui-app[data-theme] .ed-page :is(.booking-status,.rental-booking-status,.rental-payment-note){background:var(--theme-raised);color:var(--theme-good);border-color:var(--theme-border)}
 .ui-app[data-theme] .ed-page .rental-booking-status--pending{color:var(--theme-muted)}
 .ui-app[data-theme] .ed-page :is(.rental-booking-status--cancelled,.rental-booking-status--rejected){color:var(--theme-danger)}
 .ui-app[data-theme] .cash-checkout{--checkout-paper:var(--theme-page);--checkout-body:var(--theme-surface);--checkout-ink:var(--theme-ink);--checkout-muted:var(--theme-muted);--checkout-line:var(--theme-border);--brand-accent:var(--theme-button);--brand-on-accent:var(--theme-button-ink);color-scheme:inherit}
+.ui-app[data-theme] .cash-checkout .cash-card{background:var(--theme-page);color:var(--theme-ink);border-color:var(--theme-border)}
 .ui-app[data-theme] .cash-checkout .cash-button{background:var(--theme-button);color:var(--theme-button-ink);border-color:var(--theme-button)}
 .ui-app[data-theme] .cash-checkout .cash-steps :is([aria-current=step],[data-complete=true]) .cash-step-number{background:var(--theme-button);color:var(--theme-button-ink);border-color:var(--theme-button)}
 .ui-app[data-theme] .ed-page .ed-swatch{background:var(--theme-page);color:var(--theme-ink);border-color:var(--theme-border)}

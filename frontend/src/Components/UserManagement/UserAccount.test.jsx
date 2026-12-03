@@ -34,3 +34,13 @@ test('notifications expand without changing their read state', async () => {
   expect(screen.queryByText('Last line')).not.toBeInTheDocument();
   expect(axios.patch).not.toHaveBeenCalled();
 });
+
+test('order history links to the purchased item details', async () => {
+  const get = axios.get.getMockImplementation();
+  axios.get.mockImplementation((url, options) => url.endsWith('/orders/my')
+    ? Promise.resolve({ data: { status: 'ok', data: [{ _id: 'order-1', OrderID: 'ORD-1', itemSnapshot: { name: 'My custom hoodie' }, Price: 50, CreatedAt: '2026-12-03' }] } })
+    : get(url, options));
+  show();
+  expect(await screen.findByRole('link', { name: 'View order ORD-1' })).toHaveAttribute('href', '/orders/order-1');
+  expect(screen.getByText('My custom hoodie')).toBeInTheDocument();
+});

@@ -22,10 +22,13 @@ const schema = new mongoose.Schema({
   giftMessage: text(500, false),
   status: { type: String, enum: ['pending', 'processing', 'completed', 'cancelled', 'failed'], default: 'pending' },
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
+  currency: { type: String, uppercase: true, match: /^[A-Z]{3}$/ },
+  paidAt: Date,
   checkoutKey: String, requestFingerprint: { type: String, select: false }
 }, { timestamps: true });
 schema.index({ userId: 1, checkoutKey: 1 }, { unique: true, partialFilterExpression: { checkoutKey: { $type: 'string' } } });
 schema.index({ status: 1, createdAt: -1 });
+schema.index({ paidAt: -1 });
 schema.virtual('deliveryDetails.fullName').get(function () { return `${this.deliveryDetails.firstName} ${this.deliveryDetails.lastName}`; });
 schema.virtual('deliveryDetails.fullAddress').get(function () {
   const d = this.deliveryDetails;

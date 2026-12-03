@@ -1,286 +1,92 @@
 import { API_BASE_URL as API_ORIGIN } from '../../config/api';
 import MediaImage from '../../Components/MediaImage';
-import React, { useState, useEffect } from 'react'
-import axios from 'axios'
-import Title from '../../Components/pasindu/owner/Title'
-import { assets } from '../../assets/assets'
-import "./RainbowButton.css";
-import { useAuth } from '../../AuthGuard/authGuard'
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import Title from '../../Components/pasindu/owner/Title';
+import { assets } from '../../assets/assets';
+import { useAuth } from '../../AuthGuard/authGuard';
+import './AddOutfit.css';
 
-const AddOutfit = () => {
+const emptyOutfit = () => ({ brand: '', model: '', condition: '', pricePerDay: 0, category: '', size: '', color: '', material: '', location: '', description: '' });
+const categories = ['Party Dresses & Suits', 'Evening Gowns', 'Cocktail Dresses', 'Wedding & Bridal Wear', "Men's Tuxedos & Suits", 'Mini Dresses', 'Maxi Dresses', 'Top', 'Skirt & Top'];
+const sizes = ['Small (UK8)', 'Medium (UK10)', 'Large (UK12)', 'XL (UK14)'];
+const colors = ['Black', 'White', 'Red', 'Royal Blue', 'Emerald Green', 'Olive Green', 'Gold', 'Silver', 'Pink', 'Burgundy', 'Champagne', 'Purple', 'Other'];
+const locations = ['Colombo', 'Gampaha', 'Kadawatha', 'Rajagiriya'];
 
-  const currency = process.env.REACT_APP_CURRENCY || 'LKR'
-  const { getToken } = useAuth()
-
-  const [mainImage, setMainImage] = useState(null)
-  const [additionalImages, setAdditionalImages] = useState([])
-  const [mainPreviewUrl, setMainPreviewUrl] = useState('')
-  const [additionalPreviewUrls, setAdditionalPreviewUrls] = useState([])
-
+function ImageUpload({ id, label, file, onChange }) {
+  const [preview, setPreview] = useState('');
   useEffect(() => {
-    if (!mainImage) {
-      setMainPreviewUrl('')
-      return
-    }
-    const url = URL.createObjectURL(mainImage)
-    setMainPreviewUrl(url)
-    return () => URL.revokeObjectURL(url)
-  }, [mainImage])
-
-  useEffect(() => {
-    const urls = additionalImages.map((file) => (file ? URL.createObjectURL(file) : ''))
-    setAdditionalPreviewUrls(urls)
-    return () => {
-      urls.forEach((url) => {
-        if (url) URL.revokeObjectURL(url)
-      })
-    }
-  }, [additionalImages])
-
-  const [outfit , setOutfit] = useState({
-    brand : '',
-    model : '',
-    condition : '',
-    pricePerDay : 0,
-    category : '',
-    size: '',
-    color : '',
-    material : '',
-    location : '',
-    description : '',
-  })
-
-  const handleAdditionalImageChange = (index, file) => {
-    const newImages = [...additionalImages]
-    newImages[index] = file
-    setAdditionalImages(newImages)
-  }
-
-  const onSubmitHandler = async (e)=> {
-    e.preventDefault();
-    try{
-      if(!mainImage){
-        alert('Please select a main image')
-        return
-      }
-
-      const BASE_URL = API_ORIGIN
-      const form = new FormData()
-      
-      // Add main image
-      form.append('mainImage', mainImage)
-      
-      // Add additional images (up to 3)
-      additionalImages.forEach((image, index) => {
-        if (image) {
-          form.append('additionalImages', image)
-        }
-      })
-      
-      form.append('outfitData', JSON.stringify(outfit))
-
-      const token = getToken()
-      const { data } = await axios.post(`${BASE_URL}/api/owner/add-outfit`, form, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-          Authorization: `Bearer ${token}`
-        }
-      })
-
-      if(data?.success){
-        alert('Outfit Added')
-        // reset form
-        setMainImage(null)
-        setAdditionalImages([])
-        setOutfit({
-          brand:'', model:'', condition:'', pricePerDay:0, category:'', size:'', color:'', material:'', location:'', description:''
-        })
-      }else{
-        alert(data?.message || 'Failed to add outfit')
-      }
-    }catch(err){
-      console.error(err)
-      alert('Error adding outfit')
-    }
-  }
-
-  return (
-    <div className="flex-1">
-
-      <div className="w-[800px] h-full bg-gradient-to-br from-[#e6e5e5] to-[#858585] rounded-[50px] shadow-lg shadow-gray-400/30 relative overflow-hidden">
-
-        <div className="text-center mt-26">
-      <Title title="Add new Outfit" subTitle= "Fill in the details to list a new outfit for booking, including pricing, availability, and outfit specifications." />
-      </div>
-
-      
-      <form onSubmit={onSubmitHandler} className='flex flex-col gap-5 text-gray-500 text-sm mt-10 max-w-xl ml-20 '>
-
-        
-        {/* Main Outfit Image (Required) */}
-        <div className='flex items-center gap-2 w-full '>
-          <label htmlFor="main-outfit-image">
-            <MediaImage src={mainPreviewUrl || assets.upload_icon} alt=""  className='h-14 rounded cursor-pointer'/>
-            <input type="file"  id="main-outfit-image" accept="image/*" hidden onChange={e=>setMainImage(e.target.files[0])} />
-          </label>
-          <p className='text-sm text-gray-500'>Upload main picture of your Outfit (Required)</p>
-        </div>
-
-        {/* Additional Images (Optional) */}
-        <div className='flex flex-col gap-3'>
-          <p className='text-sm text-gray-500'>Additional Images (Optional - up to 3)</p>
-          <div className='grid grid-cols-3 gap-3'>
-            {[0, 1, 2].map((index) => (
-              <div key={index} className='flex items-center gap-2'>
-                <label htmlFor={`additional-image-${index}`}>
-                  <MediaImage
-                    src={additionalPreviewUrls[index] || assets.upload_icon} 
-                    alt=""  
-                    className='h-12 rounded cursor-pointer'
-                  />
-                  <input 
-                    type="file"  
-                    id={`additional-image-${index}`} 
-                    accept="image/*" 
-                    hidden 
-                    onChange={e=>handleAdditionalImageChange(index, e.target.files[0])} 
-                  />
-                </label>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Outfit Brand and Model */}
-
-        <div className='grid grid-cols-1 md:grid-cols-2 gap-6'>
-          <div className='flex flex-col w-full'>
-            <label >Brand</label>
-            <input type="text" placeholder='e.g Chanel Black Tie Dress, Glamorous Evening Gown... ' required className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none' value={outfit.brand} onChange={e=> setOutfit({...outfit, brand: e.target.value})} />
-
-          </div>
-
-          <div className='flex flex-col w-full'>
-            <label >Model</label>
-            <input type="text" placeholder='e.g Evening Wear, Red Carpet ' required className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none' value={outfit.model} onChange={e=> setOutfit({...outfit, model: e.target.value})} />
-
-          </div>
-          
-        </div>
-
-        {/* Outfit Condition , Price  and Category */}
-
-        <div className='grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6'>
-
-          <div className='flex flex-col w-full'>
-            <label >Condition</label>
-            <input type="text" placeholder='e.g New , Gently Used ' required className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none' value={outfit.condition} onChange={e=> setOutfit({...outfit, condition: e.target.value})} />
-          </div>
-
-           <div className='flex flex-col w-full'>
-            <label >Daily Price ({currency}) </label>
-            <input type="number" placeholder='100' required className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none' value={outfit.pricePerDay} onChange={e=> setOutfit({...outfit, pricePerDay: e.target.value})} />
-          </div>
-
-          <div className='flex flex-col w-full'>
-            <label >Category  </label>
-            <select onChange={e=> setOutfit({...outfit, category: e.target.value})} value= {outfit.category} className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none'>
-              <option value="">Select a Category</option>
-              <option value="Party Dresses & Suits">Party Dresses & Suits</option>
-              <option value="Evening Gowns">Evening Gowns</option>
-              <option value="Cocktail Dresses">Cocktail Dresses</option>
-              <option value="Wedding & Bridal Wear">Wedding & Bridal Wear</option>
-              <option value="Men's Tuxedos & Suits">Men's Tuxedos & Suits</option>
-              <option value="Mini Dresses">Mini Dresses</option>
-              <option value="Maxi Dresses">Maxi Dresses</option>
-              <option value="Top">Top</option>
-              <option value="Skirt & Top">Skirt & Top</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Outfit Size , Color  and material */}
-        <div className='grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6'>
-          <div className='flex flex-col w-full'>
-            <label >Size  </label>
-            <select onChange={e=> setOutfit({...outfit, size: e.target.value})} value= {outfit.size} className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none'>
-              <option value="">Select the size </option>
-              <option value="Small (UK8)">Small (UK8) </option>
-              <option value="Medium (UK10)">Medium (UK10) </option>
-              <option value="Large (UK12)">Large (UK12) </option>
-              <option value="XL (UK14)">XL (UK14) </option>
-              
-            </select>
-          </div>
-
-          <div className='flex flex-col w-full'>
-            <label >Color  </label>
-            <select onChange={e=> setOutfit({...outfit, color: e.target.value})} value= {outfit.color} className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none'>
-              <option value="">Select the size </option>
-              <option value="Black">Black</option>
-              <option value="White">White</option>
-              <option value="Red">Red</option>
-              <option value="Royal Blue">Royal Blue</option>
-              <option value="Emerald Green">Emerald Green</option>
-              <option value="Olive Green">Olive Green</option>
-              <option value="Gold">Gold</option>
-              <option value="Silver">Silver</option>
-              <option value="Pink">Pink</option>
-              <option value="Burgundy">Burgundy</option>
-              <option value="Champagne">Champagne</option>
-              <option value="Purple">Purple</option>
-              <option value="Other">Other</option>
-              
-            </select>
-          </div>
-
-          <div className='flex flex-col w-full'>
-            <label >Material</label>
-            <input type="text" placeholder='e.g Satin , Silk  ' required className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none' value={outfit.material} onChange={e=> setOutfit({...outfit, material: e.target.value})} />
-          </div>
-
-        </div>
-
-        {/* Outfit Location */}
-
-        <div className='flex flex-col w-full' >
-
-          <label >Location  </label>
-            <select onChange={e=> setOutfit({...outfit, location: e.target.value})} value= {outfit.location} className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none'>
-              <option value="">Select Location </option>
-              <option value="Colombo">Colombo</option>
-              <option value="Gampaha">Gampaha</option>
-              <option value="Kadawatha">Kadawatha</option>
-              <option value="Rajagiriya">Rajagiriya</option>
-            </select>
-
-        </div>
-
-        {/* Outfit Description */}
-
-        <div className='flex flex-col w-full'>
-            <label >Description</label>
-            <textarea rows={5}  placeholder='e.g. Elegant gowns, Trendy cocktail dresses, Timeless evening wear  ' required className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none' value={outfit.description} onChange={e=> setOutfit({...outfit, description: e.target.value})} > </textarea>
-          </div>
-
-          <div className="rainbow  w-[175px] mx-auto">
-            <button type="submit">
-              List Your Outfit
-            </button>
-          </div>
-
-    
-
-      </form>
-
-      
-</div>
-
-      
-
-
-    </div>
-  )
+    if (!file) { setPreview(''); return; }
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return <label className="outfit-image-upload" htmlFor={id}>
+    <MediaImage src={preview || assets.upload_icon} alt={file ? label + ' preview' : ''} />
+    <span>{label}</span>
+    <input type="file" id={id} accept="image/*" onChange={event => onChange(event.target.files[0] || null)} />
+  </label>;
 }
 
-export default AddOutfit
+export default function AddOutfit() {
+  const currency = process.env.REACT_APP_CURRENCY || 'LKR';
+  const { getToken } = useAuth();
+  const [mainImage, setMainImage] = useState(null), [additionalImages, setAdditionalImages] = useState([]);
+  const [outfit, setOutfit] = useState(emptyOutfit);
+  const change = event => setOutfit(previous => ({ ...previous, [event.target.name]: event.target.value }));
+
+  const onSubmitHandler = async event => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    try {
+      if (!mainImage) { alert('Please select a main image'); return; }
+      const form = new FormData();
+      form.append('mainImage', mainImage);
+      additionalImages.forEach(image => { if (image) form.append('additionalImages', image); });
+      form.append('outfitData', JSON.stringify(outfit));
+      const { data } = await axios.post(`${API_ORIGIN}/api/owner/add-outfit`, form, {
+        headers: { 'Content-Type': 'multipart/form-data', Authorization: `Bearer ${getToken()}` }
+      });
+      if (data?.success) {
+        alert('Outfit Added');
+        setMainImage(null); setAdditionalImages([]); setOutfit(emptyOutfit());
+        formElement.reset();
+      } else alert(data?.message || 'Failed to add outfit');
+    } catch (err) {
+      console.error(err); alert('Error adding outfit');
+    }
+  };
+
+  return <div className="owner-add-outfit">
+    <Title title="Add new Outfit" subTitle="Fill in the details to list a new outfit for booking, including pricing, availability, and outfit specifications." />
+    <form onSubmit={onSubmitHandler} className="outfit-form">
+      <section className="outfit-form-section" aria-labelledby="outfit-images-title">
+        <div className="outfit-form-heading"><h2 id="outfit-images-title">Outfit images</h2><p>Add a main picture and up to three additional views.</p></div>
+        <div className="outfit-image-grid">
+          <ImageUpload id="main-outfit-image" label="Main image (required)" file={mainImage} onChange={setMainImage} />
+          {[0, 1, 2].map(index => <ImageUpload key={index} id={`additional-image-${index}`} label={`Additional image ${index + 1} (optional)`} file={additionalImages[index]} onChange={file => setAdditionalImages(previous => { const images = [...previous]; images[index] = file; return images; })} />)}
+        </div>
+      </section>
+      <section className="outfit-form-section" aria-labelledby="outfit-details-title">
+        <div className="outfit-form-heading"><h2 id="outfit-details-title">Outfit details</h2><p>Describe the outfit and set its daily rental price.</p></div>
+        <div className="outfit-form-grid outfit-form-grid--two">
+          <label>Brand<input name="brand" type="text" placeholder="e.g. Chanel" required value={outfit.brand} onChange={change} /></label>
+          <label>Model<input name="model" type="text" placeholder="e.g. Evening gown" required value={outfit.model} onChange={change} /></label>
+        </div>
+        <div className="outfit-form-grid">
+          <label>Condition<input name="condition" type="text" placeholder="e.g. New, gently used" required value={outfit.condition} onChange={change} /></label>
+          <label>Daily Price ({currency})<input name="pricePerDay" type="number" placeholder="100" required value={outfit.pricePerDay} onChange={change} /></label>
+          <label>Category<select name="category" value={outfit.category} onChange={change}><option value="">Select a category</option>{categories.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+        </div>
+        <div className="outfit-form-grid">
+          <label>Size<select name="size" value={outfit.size} onChange={change}><option value="">Select a size</option>{sizes.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+          <label>Color<select name="color" value={outfit.color} onChange={change}><option value="">Select a color</option>{colors.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+          <label>Material<input name="material" type="text" placeholder="e.g. Satin, silk" required value={outfit.material} onChange={change} /></label>
+        </div>
+        <label>Location<select name="location" value={outfit.location} onChange={change}><option value="">Select a location</option>{locations.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+        <label>Description<textarea name="description" rows={5} placeholder="Describe the outfit, fit and details" required value={outfit.description} onChange={change} /></label>
+      </section>
+      <div className="outfit-form-actions"><button type="submit">List Your Outfit</button></div>
+    </form>
+  </div>;
+}
