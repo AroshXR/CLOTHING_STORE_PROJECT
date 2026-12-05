@@ -102,9 +102,10 @@ test('exports contain all filtered records and reconcile with the paginated dash
   assert.deepEqual(report.summary, dashboard.summary);
   assert.equal(reports.checkoutRows(report.rows).length, 1);
   const csv = reports.csv(report, { name: 'Test Store' }); assert.match(csv, /Export item 24/); assert.match(csv, /Asia\/Colombo/);
-  const ExcelJS = require('exceljs'), book = new ExcelJS.Workbook();
-  await book.xlsx.load(await reports.xlsx(report, { name: 'Test Store' }));
-  assert.equal(book.getWorksheet('Order items').rowCount, 26); assert.equal(book.getWorksheet('Checkouts').rowCount, 2);
+  const readXlsxFile = require('read-excel-file/node');
+  const sheets = await readXlsxFile(await reports.xlsx(report, { name: 'Test Store' }));
+  assert.equal(sheets.find(s => s.sheet === 'Order items').data.length, 26);
+  assert.equal(sheets.find(s => s.sheet === 'Checkouts').data.length, 2);
   await assert.rejects(analytics.report(query, admin, 10), error => error.status === 413 || error.statusCode === 413);
 });
 test('report text cannot inject HTML or spreadsheet formulas', async () => {
