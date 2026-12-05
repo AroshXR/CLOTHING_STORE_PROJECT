@@ -1,7 +1,9 @@
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '..', '.env.local') });
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
 const jwt = require('jsonwebtoken');
 process.env.JWT_SECRET = 'isolated-admin-analytics-tests';
 const analytics = require('../services/adminAnalyticsService');
@@ -10,12 +12,19 @@ const Payment = require('../models/PaymentDetailsModel');
 const Order = require('../models/OrderModel');
 const User = require('../models/User');
 const createApp = require('../createApp');
-let mongo, server, base, customer, admin;
+const dbName = `anly-test-${process.pid}-${Date.now().toString(36)}`;
+let server, base, customer, admin;
 const period = { from: '2026-12-01', to: '2026-12-03' };
 const newId = () => new mongoose.Types.ObjectId();
 before(async () => {
-  mongo = await MongoMemoryServer.create();
-  await mongoose.connect(mongo.getUri(), { dbName: 'admin-analytics-' + process.pid });
+  const uri = process.env.TEST_MONGODB_URI;
+  if (!uri) throw new Error('TEST_MONGODB_URI must be set to run admin analytics tests.');
+  await mongoose.connect(uri, {
+    dbName,
+    family: 4,
+    serverSelectionTimeoutMS: 30000,
+    connectTimeoutMS: 30000
+  });
   await Promise.all(Object.values(mongoose.models).map(model => model.init()));
   server = createApp().listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
@@ -24,8 +33,8 @@ before(async () => {
 after(async () => {
   await reports.closeBrowser();
   if (server) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+  if (mongoose.connection.readyState === 1 && mongoose.connection.name === dbName) await mongoose.connection.dropDatabase();
   await mongoose.disconnect();
-  if (mongo) await mongo.stop();
 });
 async function payment(status, total, currency = 'USD', placedAt = '2026-12-02T06:00:00Z', paidAt = '2026-12-03T06:00:00Z') {
   return Payment.create({ userId: customer._id, status, currency, ...(status === 'completed' && paidAt ? { paidAt } : {}),
@@ -40,6 +49,7 @@ async function item(p, name, value, quantity = 1, type = 'product', status = 'pe
     itemSnapshot: { kind: type, sourceId, name, quantity, unitPrice: value / quantity, totalPrice: value, size: 'M' } });
 }
 beforeEach(async () => {
+  assert.equal(mongoose.connection.name, dbName);
   await Promise.all(Object.values(mongoose.models).map(model => model.deleteMany({})));
   [customer, admin] = await User.create([{ username: 'Customer', email: 'customer@example.test', address: 'Colombo', password: 'unused-test-hash', type: 'Customer', role: 'customer' }, { username: 'Admin', email: 'admin@example.test', address: 'Colombo', password: 'unused-test-hash', type: 'Admin', role: 'admin' }]);
   const settled = await payment('completed', 108), pending = await payment('pending', 54), cancelled = await payment('cancelled', 21.6), rupees = await payment('completed', 5000, 'LKR'), legacy = await payment('completed', 12, undefined, undefined, null);

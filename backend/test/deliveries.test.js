@@ -1,5 +1,8 @@
 const { test, before, beforeEach, after } = require('node:test');
 const assert = require('node:assert/strict');
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '..', '.env.local') });
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 process.env.JWT_SECRET = 'isolated-delivery-tests-not-a-production-secret';
@@ -14,7 +17,7 @@ const Delivery = require('../models/Delivery');
 const Event = require('../models/DeliveryEvent');
 const Booking = require('../models/Booking');
 const Outfit = require('../models/Outfit');
-const dbName = 'delivery-integration-tests-' + process.pid + '-' + Date.now();
+const dbName = `del-test-${process.pid}-${Date.now().toString(36)}`;
 let server, base, users;
 const recipient = { firstName: 'Fixture', lastName: 'Customer', email: 'fixture@example.test', phone: '0771234567', address: '1 Fixture Road', city: 'Colombo', state: 'Western', zipCode: '00100', country: 'Sri Lanka' };
 async function request(method, path, user = users.admin, body) {
@@ -22,8 +25,13 @@ async function request(method, path, user = users.admin, body) {
   return { ...(await response.json()), status: response.status, cacheControl: response.headers.get('cache-control') };
 }
 before(async () => {
-  assert.ok(process.env.TEST_MONGODB_URI, 'Use the isolated replica-set test runner');
-  await mongoose.connect(process.env.TEST_MONGODB_URI, { dbName });
+  assert.ok(process.env.TEST_MONGODB_URI, 'TEST_MONGODB_URI must be set to a MongoDB replica set URI to run delivery tests.');
+  await mongoose.connect(process.env.TEST_MONGODB_URI, {
+    dbName,
+    family: 4,
+    serverSelectionTimeoutMS: 30000,
+    connectTimeoutMS: 30000
+  });
   const app = createApp({ rateLimitOptions: { overrides: { api: { limit: 10000 }, account: { limit: 10000 }, writes: { limit: 10000 } } } });
   await Promise.all(Object.values(mongoose.models).map(model => model.init()));
   server = app.listen(0, '127.0.0.1');

@@ -1,9 +1,11 @@
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '..', '.env.local') });
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
-const { MongoMemoryReplSet } = require('mongodb-memory-server');
 Object.assign(process.env, { JWT_SECRET: 'payhere-test-jwt-secret', PAYHERE_MERCHANT_ID: '1210000',
   PAYHERE_MERCHANT_SECRET: 'isolated-sandbox-test-secret', PAYHERE_SANDBOX: 'true', PAYHERE_CURRENCY: 'LKR',
   STORE_CURRENCY: 'LKR', PAYHERE_NOTIFY_URL: 'https://payments.example.test/payment/payhere/notify', PAYHERE_RESERVATION_MINUTES: '30' });
@@ -19,7 +21,8 @@ const Payment = require('../models/PaymentDetailsModel');
 const Order = require('../models/OrderModel');
 const Production = require('../models/CustomOrder');
 const History = require('../models/OrderStatus');
-let mongo, server, base, people, product, design, booking;
+const dbName = `ph-test-${process.pid}-${Date.now().toString(36)}`;
+let server, base, people, product, design, booking;
 const details = { firstName: 'Sandbox', lastName: 'Buyer', email: 'buyer@example.test', phone: '0771234567',
   address: '10 Test Road', city: 'Colombo', state: 'Western', zipCode: '00100', country: 'Sri Lanka' };
 const md5 = text => createHash('md5').update(text).digest('hex').toUpperCase();
@@ -43,8 +46,14 @@ async function notify(body) {
   return { status: response.status, text: await response.text() };
 }
 before(async () => {
-  mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
-  await mongoose.connect(mongo.getUri(), { dbName: 'payhere-isolated-' + process.pid });
+  const uri = process.env.TEST_MONGODB_URI;
+  if (!uri) throw new Error('TEST_MONGODB_URI must be set to a MongoDB replica set URI to run PayHere tests.');
+  await mongoose.connect(uri, {
+    dbName,
+    family: 4,
+    serverSelectionTimeoutMS: 30000,
+    connectTimeoutMS: 30000
+  });
   await Promise.all(Object.values(mongoose.models).map(model => model.init()));
   server = createApp().listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
@@ -52,9 +61,11 @@ before(async () => {
 }, { timeout: 120000 });
 after(async () => {
   if (server) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
-  await mongoose.disconnect(); if (mongo) await mongo.stop();
+  if (mongoose.connection.readyState === 1 && mongoose.connection.name === dbName) await mongoose.connection.dropDatabase();
+  await mongoose.disconnect();
 });
 beforeEach(async () => {
+  assert.equal(mongoose.connection.name, dbName);
   await Promise.all(Object.values(mongoose.models).map(model => model.deleteMany({})));
   const users = await User.create([
     { username: 'sandbox-buyer', email: 'buyer@example.test', address: 'Test address', password: 'test-hash', type: 'Customer', role: 'customer' },
