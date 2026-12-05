@@ -1,3 +1,4 @@
+const logger = require('../utils/logger').child({ component: 'ownerController' });
 const { isAdmin } = require('../middleware/auth');
 const User = require("../models/User");
 const fs = require("fs");  // Replaced import with require
@@ -71,7 +72,7 @@ const addOutfit = async (req, res) => {
         res.json({ success: true, message: "Outfit Added" });
 
     } catch (error) {
-        console.log(error.message);
+        logger.error('Operation failed', { error });
         res.json({ success: false, message: error.message });
     } finally {
         const tempFiles = [req.files?.mainImage?.[0], ...(req.files?.additionalImages || [])].filter(Boolean);
@@ -87,7 +88,7 @@ const getOwnerOutfits = async (req, res) => {
         const outfits = await Outfit.find(query).lean();
         res.json({ success: true, outfits });
     } catch (error) {
-        console.log(error.message);
+        logger.error('Operation failed', { error });
         res.json({ success: false, message: error.message });
     }
 };
@@ -137,7 +138,7 @@ const getAllOutfits = async (req, res) => {
         
         res.json({ success: true, outfits: availableOutfits });
     } catch (error) {
-        console.log(error.message);
+        logger.error('Operation failed', { error });
         res.json({ success: false, message: error.message });
     }
 };
@@ -161,7 +162,7 @@ const toggleOutfitAvailability = async (req, res) => {
 
         res.json({ success: true, message: "Availability Toggled" });
     } catch (error) {
-        console.log(error.message);
+        logger.error('Operation failed', { error });
         res.json({ success: false, message: error.message });
     }
 };
@@ -235,8 +236,8 @@ const getDashboardData = async (req, res) => {
 
 
     } catch (error) {
-        console.error('Error loading owner dashboard:', error);
-        res.status(500).json({ success: false, message: 'Failed to load dashboard data' });
+        logger.error('Operation failed', { error });
+        res.json({ success: false, message: error.message });
     }
 };
 
@@ -274,8 +275,8 @@ const updateUserImage = async (req, res) => {
         res.json({ success: true, message: "Image Updated" });
 
     } catch (error) {
-        console.error('Error updating user image:', error);
-        res.status(500).json({ success: false, message: 'Failed to update user image' });
+        logger.error('Operation failed', { error });
+        res.json({ success: false, message: error.message });
     } finally {
         if (req.file?.path) fs.promises.unlink(req.file.path).catch(() => {});
     }
@@ -296,7 +297,7 @@ const getOutfitById = async (req, res) => {
 
         res.json({ success: true, outfit });
     } catch (error) {
-        console.log(error.message);
+        logger.error('Operation failed', { error });
         res.json({ success: false, message: error.message });
     }
 };
@@ -363,7 +364,7 @@ const updateOutfit = async (req, res) => {
 
         res.json({ success: true, message: "Outfit updated successfully", outfit: updatedOutfit });
     } catch (error) {
-        console.log(error.message);
+        logger.error('Operation failed', { error });
         res.json({ success: false, message: error.message });
     } finally {
         const tempFiles = [req.files?.mainImage?.[0], ...(req.files?.additionalImages || [])].filter(Boolean);

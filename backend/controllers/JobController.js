@@ -1,3 +1,4 @@
+const logger = require('../utils/logger').child({ component: 'JobController' });
 const Job = require("../models/JobModel");
 
 const attachJobVirtuals = (job) => ({
@@ -41,7 +42,7 @@ const getAllJobs = async (req, res, next) => {
       }
     });
   } catch (err) {
-    console.error("Error in getAllJobs:", err);
+    logger.error("Error in getAllJobs:", err);
     return res.status(500).json({ 
       message: "Internal server error while fetching jobs",
       error: process.env.NODE_ENV === 'development' ? err.message : undefined
@@ -68,7 +69,7 @@ const getJobById = async (req, res, next) => {
       data: job
     });
   } catch (err) {
-    console.error("Error in getJobById:", err);
+    logger.error("Error in getJobById:", err);
     return res.status(500).json({ 
       message: "Internal server error while fetching job",
       error: process.env.NODE_ENV === 'development' ? err.message : undefined
@@ -129,7 +130,7 @@ const createJob = async (req, res, next) => {
       data: savedJob
     });
   } catch (err) {
-    console.error("Error in createJob:", err);
+    logger.error("Error in createJob:", err);
     
     if (err.name === 'ValidationError') {
       const validationErrors = Object.values(err.errors).map(e => e.message);
@@ -175,7 +176,7 @@ const updateJob = async (req, res, next) => {
       data: updatedJob
     });
   } catch (err) {
-    console.error("Error in updateJob:", err);
+    logger.error("Error in updateJob:", err);
     
     if (err.name === 'ValidationError') {
       const validationErrors = Object.values(err.errors).map(e => e.message);
@@ -211,7 +212,7 @@ const deleteJob = async (req, res, next) => {
       data: { id: deletedJob._id, title: deletedJob.title }
     });
   } catch (err) {
-    console.error("Error in deleteJob:", err);
+    logger.error("Error in deleteJob:", err);
     return res.status(500).json({ 
       message: "Internal server error while deleting job",
       error: process.env.NODE_ENV === 'development' ? err.message : undefined
@@ -250,7 +251,7 @@ const updateJobStatus = async (req, res, next) => {
       data: updatedJob
     });
   } catch (err) {
-    console.error("Error in updateJobStatus:", err);
+    logger.error("Error in updateJobStatus:", err);
     return res.status(500).json({ 
       message: "Internal server error while updating job status",
       error: process.env.NODE_ENV === 'development' ? err.message : undefined
@@ -292,7 +293,7 @@ const getAllJobsAdmin = async (req, res, next) => {
       }
     });
   } catch (err) {
-    console.error("Error in getAllJobsAdmin:", err);
+    logger.error("Error in getAllJobsAdmin:", err);
     return res.status(500).json({ 
       message: "Internal server error while fetching jobs",
       error: process.env.NODE_ENV === 'development' ? err.message : undefined

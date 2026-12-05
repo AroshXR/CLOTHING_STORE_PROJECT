@@ -112,7 +112,7 @@ supplierSchema.pre('save', async function(next) {
       }
       this.companyDetails.registrationNumber = registrationNumber;
     } catch (error) {
-      console.error('Error generating registration number:', error);
+      require('../utils/logger').error('Error generating supplier registration number', { error });
       return next(error);
     }
   }

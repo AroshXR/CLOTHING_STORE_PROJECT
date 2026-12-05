@@ -85,6 +85,7 @@ export default function AdminCustomOrderDetail() {
             {updating ? 'Updating…' : productionLabel(next, true)}
           </button>
         </section>}
+        {order.salesOrderId && <section className="ui-card"><h2>Delivery and collection</h2><p>Arrange dispatch and record handover after production is complete.</p><Link to={'/orders/' + encodeURIComponent(order.salesOrderId) + '/tracking'}>View delivery tracker</Link><br /><Link to={'/admin/deliveries?view=queue&orderId=' + encodeURIComponent(order.salesOrderId)}>Arrange delivery</Link></section>}
       </div>}
     </section>
   </div>;

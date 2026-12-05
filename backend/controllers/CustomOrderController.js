@@ -40,6 +40,7 @@ exports.getOne = async (req, res) => res.json({ status: 'ok', data: await author
 exports.updateStatus = async (req, res) => {
   checkId(req.params.id);
   const status = req.body.status;
+  if (status === 'delivered') throw new HttpError(409, 'Record dispatch and handover through Delivery Management');
   if (!states.includes(status)) throw new HttpError(400, 'Invalid production status');
   if (status === 'cancelled') throw new HttpError(409, 'Cancel the payment arrangement to cancel its orders and release stock');
   const data = await runTransaction(async session => {
@@ -48,6 +49,12 @@ exports.updateStatus = async (req, res) => {
     const currentStatus = normalizeStatus(order.status);
     if (currentStatus === status) return order;
     if (!(nextStates[currentStatus] || []).includes(status)) throw new HttpError(409, 'Invalid production status transition');
+    if (order.paymentId) {
+      const payment = await require('../models/PaymentDetailsModel').findById(order.paymentId).session(session);
+      if (payment?.paymentDetails.method === 'payhere' && (payment.status !== 'completed' || payment.payhere?.state !== 'paid' || payment.payhere?.needsReview)) {
+        throw new HttpError(409, 'Wait for verified PayHere payment before starting production');
+      }
+    }
     order.status = status;
     await order.save({ session });
     if (order.salesOrderId) await Order.updateOne({ _id: order.salesOrderId }, {

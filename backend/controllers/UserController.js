@@ -1,3 +1,4 @@
+const logger = require('../utils/logger').child({ component: 'UserController' });
 
 
 const mongoose = require("mongoose");
@@ -23,7 +24,7 @@ const getAllUsers = async (request, response) => {
         const users = await User.find().select("-password").sort({ createdAt: -1 }).lean();
         return response.status(200).json({ status: "ok", users });
     } catch (error) {
-        console.error("Failed to fetch users:", error);
+        logger.error("Failed to fetch users:", error);
         return response.status(500).json({ status: "error", message: "Unable to fetch users" });
     }
 };
@@ -85,16 +86,7 @@ const addUsers = async (request, response) => {
 
         return response.status(201).json({ status: "ok", user: sanitizeUser(user) });
     } catch (error) {
-        if (error.code === 11000) {
-            return response.status(409).json({
-                status: "error",
-                message: "A user with the same username or email already exists"
-            });
-        }
-        if (error.name === "ValidationError") {
-            return response.status(400).json({ status: "error", message: error.message });
-        }
-        console.error("Failed to create user:", error);
+        logger.error("Failed to create user:", error);
         return response.status(500).json({ status: "error", message: "Unable to add user" });
     }
 };
@@ -115,7 +107,7 @@ const getById = async (request, response) => {
 
         return response.status(200).json({ status: "ok", user: sanitizeUser(user) });
     } catch (error) {
-        console.error("Failed to fetch user:", error);
+        logger.error("Failed to fetch user:", error);
         return response.status(500).json({ status: "error", message: "Error finding user" });
     }
 };
@@ -185,16 +177,7 @@ const updateUser = async (request, response) => {
 
         return response.status(200).json({ status: "ok", user: sanitizeUser(updatedUser) });
     } catch (error) {
-        if (error.code === 11000) {
-            return response.status(409).json({
-                status: "error",
-                message: "A user with the same username or email already exists"
-            });
-        }
-        if (error.name === "ValidationError") {
-            return response.status(400).json({ status: "error", message: error.message });
-        }
-        console.error("Failed to update user:", error);
+        logger.error("Failed to update user:", error);
         return response.status(500).json({ status: "error", message: "Error updating user" });
     }
 };
@@ -215,7 +198,7 @@ const deleteUser = async (request, response) => {
 
         return response.status(200).json({ status: "ok", message: "User deleted successfully" });
     } catch (error) {
-        console.error("Failed to delete user:", error);
+        logger.error("Failed to delete user:", error);
         return response.status(500).json({ status: "error", message: "Error deleting user" });
     }
 };
@@ -255,7 +238,7 @@ const submitIdentityVerification = async (request, response) => {
 
         return response.status(200).json({ status: "ok", user: sanitizeUser(updatedUser) });
     } catch (error) {
-        console.error("Failed to submit identity verification:", error);
+        logger.error("Failed to submit identity verification:", error);
         return response.status(500).json({ status: "error", message: "Unable to submit identity verification" });
     }
 };
@@ -282,7 +265,7 @@ const updatePreferences = async (request, response) => {
         if (!user) return response.status(404).json({ status: 'error', message: 'User not found' });
         return response.status(200).json({ status: 'ok', preferences: { theme: user.theme } });
     } catch (error) {
-        console.error('Failed to save preferences:', error);
+        logger.error('Failed to save preferences:', error);
         return response.status(500).json({ status: 'error', message: 'Unable to save your theme. Please try again.' });
     }
 };
@@ -373,16 +356,7 @@ const updateCurrentUser = async (request, response) => {
 
         return response.status(200).json({ status: "ok", user: sanitizeUser(updatedUser) });
     } catch (error) {
-        if (error.code === 11000) {
-            return response.status(409).json({
-                status: "error",
-                message: "A user with the same username or email already exists"
-            });
-        }
-        if (error.name === "ValidationError") {
-            return response.status(400).json({ status: "error", message: error.message });
-        }
-        console.error("Failed to update current user:", error);
+        logger.error("Failed to update current user:", error);
         return response.status(500).json({ status: "error", message: "Error updating profile" });
     }
 };
@@ -401,7 +375,7 @@ const deleteCurrentUser = async (request, response) => {
         }
         return response.status(200).json({ status: "ok", message: "Account deleted successfully" });
     } catch (error) {
-        console.error("Failed to delete current user:", error);
+        logger.error("Failed to delete current user:", error);
         return response.status(500).json({ status: "error", message: "Error deleting account" });
     }
 };
@@ -522,15 +496,15 @@ Don't give up - we're here to help! 💪`;
                         }
                     }
                 );
-                console.log(`✅ Created detailed identity verification notification for user ${id} - Status: ${status}`);
+                logger.info(`✅ Created detailed identity verification notification for user ${id} - Status: ${status}`);
             } catch (notifyErr) {
-                console.warn("⚠️ Failed to create identity verification notification:", notifyErr?.message);
+                logger.warn("⚠️ Failed to create identity verification notification:", notifyErr);
             }
         }
 
         return response.status(200).json({ status: "ok", user: sanitizeUser(updatedUser) });
     } catch (error) {
-        console.error("Failed to update identity status:", error);
+        logger.error("Failed to update identity status:", error);
         return response.status(500).json({ status: "error", message: "Unable to update identity status" });
     }
 };
@@ -551,7 +525,7 @@ const getUserNotifications = async (request, response) => {
 
         return response.status(200).json({ status: "ok", notifications: user.notifications });
     } catch (error) {
-        console.error("Failed to fetch notifications:", error);
+        logger.error("Failed to fetch notifications:", error);
         return response.status(500).json({ status: "error", message: "Unable to fetch notifications" });
     }
 };
@@ -589,10 +563,7 @@ const createNotification = async (request, response) => {
 
         return response.status(201).json({ status: "ok", notifications: updatedUser.notifications });
     } catch (error) {
-        if (error.name === "ValidationError") {
-            return response.status(400).json({ status: "error", message: error.message });
-        }
-        console.error("Failed to create notification:", error);
+        logger.error("Failed to create notification:", error);
         return response.status(500).json({ status: "error", message: "Unable to create notification" });
     }
 };
@@ -619,7 +590,7 @@ const updateNotification = async (request, response) => {
 
         return response.status(200).json({ status: "ok", notifications: user.notifications });
     } catch (error) {
-        console.error("Failed to update notification:", error);
+        logger.error("Failed to update notification:", error);
         return response.status(500).json({ status: "error", message: "Unable to update notification" });
     }
 };
@@ -645,7 +616,7 @@ const deleteNotification = async (request, response) => {
 
         return response.status(200).json({ status: "ok", notifications: user.notifications });
     } catch (error) {
-        console.error("Failed to delete notification:", error);
+        logger.error("Failed to delete notification:", error);
         return response.status(500).json({ status: "error", message: "Unable to delete notification" });
     }
 };

@@ -3,17 +3,30 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const { protect, isAdmin } = require('./middleware/auth');
+const { createRateLimits, configureTrustProxy } = require('./middleware/rateLimits');
 
-module.exports = function createApp() {
+module.exports = function createApp({ logger, rateLimitOptions } = {}) {
   const app = express();
+  configureTrustProxy(app, (rateLimitOptions?.env || process.env).TRUST_PROXY);
+  const limits = createRateLimits(rateLimitOptions);
+  app.locals.rateLimits = limits;
   app.disable('x-powered-by');
+  app.use(require('./middleware/requestLogger')(logger));
+  app.use((_req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next(); });
   const origins = (process.env.CORS_ORIGINS || 'http://localhost:3000').split(',').map(value => value.trim()).filter(Boolean);
   app.use(cors({ origin(origin, done) {
     if (!origin || origins.includes(origin)) return done(null, true);
     const error = new Error('Origin is not allowed'); error.statusCode = 403; done(error);
-  }, allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'] }));
+  }, allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
+  exposedHeaders: ['X-Request-ID', 'RateLimit', 'RateLimit-Policy', 'Retry-After'] }));
+  // Provider traffic has its own generous allowance and never consumes the buyer IP budget.
+  app.post('/payment/payhere/notify', limits.payhereNotify,
+    express.urlencoded({ extended: false, limit: '16kb', parameterLimit: 30 }), require('./controllers/PaymentController').payhereNotify);
+  app.use(limits.api);
+  // Reject floods before JSON parsing and bcrypt/database work.
+  app.post('/login', limits.login);
+  app.post('/register', limits.registration);
   app.use(express.json({ limit: '1mb' }));
-  app.use((_req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next(); });
 
   app.get('/uploads/resumes/:filename', protect, async (req, res) => {
     const Applicant = require('./models/ApplicantModel');
@@ -40,19 +53,15 @@ module.exports = function createApp() {
     '/supplier': './routes/SupplierRoutes', '/cloth-customizer': './routes/ClothCustomizerRoutes',
     '/customizer-prices': './routes/CustomizerPricesRoutes', '/upload': './routes/UploadRoutes',
     '/payment': './routes/PaymentRoutes', '/inventory': './routes/InventoryRoutes', '/clothing': './routes/ClothingRoutes',
-    '/analytics': './routes/AnalyticsRoutes', '/orders': './routes/OrderRoutes',
+    '/analytics': './routes/AnalyticsRoutes', '/orders': './routes/OrderRoutes', '/deliveries': './routes/DeliveryRoutes',
     '/api/custom-orders': './routes/CustomOrderRoutes',
     '/api/owner': './routes/ownerRoutes', '/api/booking': './routes/bookingRoutes'
   };
   for (const [prefix, file] of Object.entries(routers)) app.use(prefix, require(file));
   const auth = require('./controllers/AuthController');
   app.post('/register', auth.register);
-  app.post('/login', auth.login);
+  app.post('/login', limits.loginIdentity, auth.login);
   app.use((_req, res) => res.status(404).json({ status: 'error', message: 'Route not found' }));
-  app.use((error, _req, res, _next) => {
-    const statusCode = error.statusCode || (['ValidationError', 'CastError', 'MulterError'].includes(error.name) ? 400 : error.code === 11000 ? 409 : 500);
-    if (statusCode >= 500) console.error('Request failed:', error.name);
-    res.status(statusCode).json({ status: 'error', message: statusCode >= 500 && !error.statusCode ? 'Internal server error' : error.code === 11000 ? 'A conflicting record already exists' : error.message });
-  });
+  app.use(require('./middleware/errorHandler'));
   return app;
 };

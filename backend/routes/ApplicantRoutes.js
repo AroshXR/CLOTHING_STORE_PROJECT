@@ -3,7 +3,7 @@ const fs = require('fs');
 const multer = require('multer');
 const path = require('path');
 const { protect, adminOnly, applicantAccess } = require('../middleware/auth');
-const HttpError = require('../utils/HttpError');
+const { limit } = require('../middleware/rateLimits');
 const ctrl = require('../controllers/ApplicantController');
 const resumesDir = path.join(__dirname, '..', 'uploads', 'resumes');
 const upload = multer({
@@ -18,15 +18,15 @@ const upload = multer({
   }
 });
 router.use(protect);
-router.post('/', upload.single('resume'), ctrl.addApplicant);
+router.post('/', limit('upload'), upload.single('resume'), ctrl.addApplicant);
 router.get('/', ctrl.getAllApplicants);
 router.get('/analytics', adminOnly, ctrl.getRecruitmentAnalytics);
-router.get('/reports', adminOnly, ctrl.getApplicantReport);
+router.get('/reports', adminOnly, limit('report'), ctrl.getApplicantReport);
 router.get('/:id', applicantAccess, ctrl.getApplicantById);
 router.put('/:id', applicantAccess, ctrl.updateApplicant);
 router.delete('/:id', applicantAccess, ctrl.deleteApplicant);
 router.patch('/:id/status', adminOnly, ctrl.updateApplicantStatus);
-router.post('/:id/schedule-interview', adminOnly, ctrl.scheduleInterview);
+router.post('/:id/schedule-interview', adminOnly, limit('email'), ctrl.scheduleInterview);
 module.exports = router;
 
 

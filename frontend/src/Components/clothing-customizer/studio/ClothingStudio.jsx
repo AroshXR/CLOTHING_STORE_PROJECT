@@ -12,7 +12,7 @@ import { artworkPresets, DEFAULT_ARTWORK_PRESETS } from './artworkPresets';
 import { clearStudioDraft, readStudioDraft, storeStudioDraft, STUDIO_SIGN_IN_STATE } from './studioDraft';
 import './Studio.css';
 const fallbackPrices = { basePrices: { tshirt: 25 }, sizePrices: { S: 0, M: 0, L: 3, XL: 5, XXL: 8 }, customUploadPrice: 25, customTextPrice: 0, presetDesigns: DEFAULT_ARTWORK_PRESETS };
-const money = value => '$' + Number(value).toFixed(2);
+import { formatMoney as money } from '../../../utils/money';
 function Slider({ label, value, min, max, onChange, onEnd, suffix = '' }) {
   return <label className="studio-slider"><span>{label}<span className="studio-slider-value" aria-hidden="true">{value}{suffix}</span></span><input aria-label={label} type="range" min={min} max={max} value={value} onChange={event => onChange(Number(event.target.value))} onPointerUp={onEnd} onKeyUp={onEnd} onBlur={onEnd} /></label>;
 }

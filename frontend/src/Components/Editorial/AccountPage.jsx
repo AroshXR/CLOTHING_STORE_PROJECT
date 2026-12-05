@@ -12,6 +12,7 @@ export default function AccountPage({ title, description, actions, children, cla
     {navigation && <nav className="ed-pad account-links" aria-label="Account pages">
       <NavLink to="/saved-designs">Saved designs</NavLink>
       <NavLink to="/my-bookings">My bookings</NavLink>
+      <NavLink to="/deliveries">My deliveries</NavLink>
       <NavLink to="/user/account">Account settings</NavLink>
     </nav>}
     <div className="ed-pad account-body">{children}</div>

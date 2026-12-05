@@ -13,7 +13,7 @@ const protect = async (req, res, next) => {
     if (!user) return res.status(401).json({ status: 'error', message: 'Account not found' });
     if (!User.schema.path('type').enumValues.includes(user.type)) return res.status(401).json({ status: 'error', message: 'This account type is no longer supported' });
     req.user = user;
-    next();
+    require('./rateLimits').authenticatedLimits(req, res, next);
   } catch (error) {
     if (error.name === 'JsonWebTokenError' || error.name === 'TokenExpiredError' || error.message === 'Invalid subject') {
       return res.status(401).json({ status: 'error', message: 'Your session is invalid or expired. Please sign in again.' });

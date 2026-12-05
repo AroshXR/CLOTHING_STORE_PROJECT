@@ -29,6 +29,18 @@ test('cleanup retains additional quantities and items added after checkout start
   expect(JSON.parse(local.getItem('outletCart'))).toEqual([{ _id: 'p', quantity: 1 }, { _id: 'other', quantity: 1 }]);
 });
 
+test('an online receipt preserves a different direct purchase selected while payment was pending', () => {
+  const session = storage({ directPurchase: '{"id":"new-selection","quantity":1}' });
+  clearPurchasedCart({ direct: true, items: [{ kind: 'product', id: 'paid-item', quantity: 1 }] }, storage({}), session);
+  expect(JSON.parse(session.getItem('directPurchase')).id).toBe('new-selection');
+});
+
+test('an online receipt only removes the purchased quantity from a changed direct purchase', () => {
+  const session = storage({ directPurchase: '{"id":"same-item","quantity":3}' });
+  clearPurchasedCart({ direct: true, items: [{ kind: 'product', id: 'same-item', quantity: 1 }] }, storage({}), session);
+  expect(JSON.parse(session.getItem('directPurchase')).quantity).toBe(2);
+});
+
 test.each([{ type: 'booking', _id: 'rental' }, { kind: 'booking', _id: 'rental' }, { kind: 'booking', id: 'rental' }])('rental metadata does not prevent cleanup after an explicit cart checkout: %p', entry => {
   const local = storage({ outletCart: JSON.stringify([{ ...entry, quantity: 1, size: 'L', color: 'Blue' }, { _id: 'remaining', quantity: 2 }]) });
   clearPurchasedCart({ direct: false, items: [{ kind: 'booking', id: 'rental', quantity: 1 }] }, local, storage({}));

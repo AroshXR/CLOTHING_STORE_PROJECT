@@ -1,0 +1,12 @@
+const router = require('express').Router();
+const { protect, adminOnly } = require('../middleware/auth');
+const service = require('../services/deliveryService');
+router.use(protect);
+router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+router.get('/', async (req, res) => res.json({ status: 'ok', data: await service.list(req.user, req.query) }));
+router.get('/eligible', adminOnly, async (req, res) => res.json({ status: 'ok', data: await service.eligible(req.user, req.query) }));
+router.get('/order/:id', async (req, res) => res.json({ status: 'ok', data: await service.forOrder(req.params.id, req.user) }));
+router.post('/', adminOnly, async (req, res) => res.status(201).json({ status: 'ok', data: await service.create(req.user, req.body) }));
+router.get('/:id', async (req, res) => res.json({ status: 'ok', data: await service.get(req.params.id, req.user) }));
+router.patch('/:id', adminOnly, async (req, res) => res.json({ status: 'ok', data: await service.update(req.params.id, req.user, req.body) }));
+module.exports = router;

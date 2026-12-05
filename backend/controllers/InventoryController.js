@@ -1,15 +1,16 @@
+const logger = require('../utils/logger').child({ component: 'InventoryController' });
 const MaterialInventory = require('../models/MaterialInventoryModel');
 
-// Email service - temporarily disabled for testing
+// Keep inventory operations available if the optional email service cannot load.
 let sendLowStockAlert;
 try {
   const emailService = require('../services/emailService');
   sendLowStockAlert = emailService.sendLowStockAlert;
 } catch (error) {
-  console.log('Email service not available:', error.message);
+  logger.error('Email service not available', { error });
   sendLowStockAlert = async (item) => {
-    console.log(`📧 Mock email alert for ${item.itemName} (Email service not configured)`);
-    return { success: true, messageId: 'mock-email' };
+    logger.warn('Low stock email skipped: email service is unavailable', { itemId: String(item._id) });
+    return { success: false, error: 'Email service is unavailable' };
   };
 }
 
@@ -42,6 +43,7 @@ exports.exportCSV = async (_req, res) => {
     res.setHeader('Content-Disposition', 'attachment; filename="inventory_export.csv"');
     return res.status(200).send(csv);
   } catch (error) {
+    logger.error('Error exporting CSV', { error });
     return res.status(500).json({ message: 'Error exporting CSV', error: error.message });
   }
 };
@@ -113,6 +115,7 @@ exports.importCSV = async (req, res) => {
         };
         payloads.push({ rawSupplierName, payload });
       } catch (e) {
+        logger.warn('Inventory CSV row could not be parsed', { error: e });
         errors += 1;
       }
     }
@@ -160,6 +163,7 @@ exports.importCSV = async (req, res) => {
 
     return res.status(200).json({ message: 'Import complete', created, updated, errors });
   } catch (error) {
+    logger.error('Error importing CSV', { error });
     return res.status(500).json({ message: 'Error importing CSV', error: error.message });
   }
 };
@@ -188,6 +192,7 @@ exports.getAllInventoryItems = async (req, res) => {
     
     res.status(200).json(items);
   } catch (error) {
+    logger.error('Error fetching inventory items', { error });
     res.status(500).json({ message: 'Error fetching inventory items', error: error.message });
   }
 };
@@ -205,6 +210,7 @@ exports.getInventoryItem = async (req, res) => {
     
     res.status(200).json(item);
   } catch (error) {
+    logger.error('Error fetching inventory item', { error });
     res.status(500).json({ message: 'Error fetching inventory item', error: error.message });
   }
 };
@@ -220,6 +226,7 @@ exports.createInventoryItem = async (req, res) => {
     
     res.status(201).json(populatedItem);
   } catch (error) {
+    logger.error('Error creating inventory item', { error });
     res.status(400).json({ message: 'Error creating inventory item', error: error.message });
   }
 };
@@ -239,6 +246,7 @@ exports.updateInventoryItem = async (req, res) => {
     await saved.populate('supplierId', 'name email');
     res.status(200).json(saved);
   } catch (error) {
+    logger.error('Error updating inventory item', { error });
     res.status(400).json({ message: 'Error updating inventory item', error: error.message });
   }
 };
@@ -254,6 +262,7 @@ exports.deleteInventoryItem = async (req, res) => {
     
     res.status(200).json({ message: 'Inventory item deleted successfully' });
   } catch (error) {
+    logger.error('Error deleting inventory item', { error });
     res.status(500).json({ message: 'Error deleting inventory item', error: error.message });
   }
 };
@@ -285,10 +294,11 @@ exports.updateItemQuantity = async (req, res) => {
     // Check if item became low stock or out of stock and send email alert
     if (updatedItem.status !== oldStatus && (updatedItem.status === 'low_stock' || updatedItem.status === 'out_of_stock')) {
       try {
-        await sendLowStockAlert(updatedItem);
-        console.log(`📧 Low stock alert sent for ${updatedItem.itemName}`);
+        const result = await sendLowStockAlert(updatedItem);
+        if (result?.success) logger.info('Low stock alert sent', { itemId: String(updatedItem._id) });
+        else logger.warn('Low stock alert was not sent', { itemId: String(updatedItem._id), reason: result?.error });
       } catch (emailError) {
-        console.error('Failed to send low stock alert:', emailError.message);
+        logger.error('Failed to send low stock alert:', emailError);
       }
     }
     
@@ -298,6 +308,7 @@ exports.updateItemQuantity = async (req, res) => {
       alertSent: updatedItem.status !== oldStatus && (updatedItem.status === 'low_stock' || updatedItem.status === 'out_of_stock')
     });
   } catch (error) {
+    logger.error('Error updating quantity', { error });
     res.status(400).json({ message: 'Error updating quantity', error: error.message });
   }
 };
@@ -340,10 +351,11 @@ exports.useItem = async (req, res) => {
     // Check if item became low stock or out of stock after usage and send email alert
     if (updatedItem.status !== oldStatus && (updatedItem.status === 'low_stock' || updatedItem.status === 'out_of_stock')) {
       try {
-        await sendLowStockAlert(updatedItem);
-        console.log(`📧 Low stock alert sent for ${updatedItem.itemName} after usage`);
+        const result = await sendLowStockAlert(updatedItem);
+        if (result?.success) logger.info('Low stock alert sent after usage', { itemId: String(updatedItem._id) });
+        else logger.warn('Low stock alert was not sent after usage', { itemId: String(updatedItem._id), reason: result?.error });
       } catch (emailError) {
-        console.error('Failed to send low stock alert:', emailError.message);
+        logger.error('Failed to send low stock alert:', emailError);
       }
     }
     
@@ -357,6 +369,7 @@ exports.useItem = async (req, res) => {
       alertSent: updatedItem.status !== oldStatus && (updatedItem.status === 'low_stock' || updatedItem.status === 'out_of_stock')
     });
   } catch (error) {
+    logger.error('Error using item', { error });
     res.status(400).json({ message: 'Error using item', error: error.message });
   }
 };
@@ -402,6 +415,7 @@ exports.checkLowStockAlerts = async (req, res) => {
       failedEmails: emailResults.filter(r => !r.emailSent).length
     });
   } catch (error) {
+    logger.error('Error checking low stock alerts', { error });
     res.status(500).json({ message: 'Error checking low stock alerts', error: error.message });
   }
 };
@@ -435,6 +449,7 @@ exports.getInventoryStats = async (req, res) => {
       lowStockAlerts
     });
   } catch (error) {
+    logger.error('Error fetching inventory stats', { error });
     res.status(500).json({ message: 'Error fetching inventory stats', error: error.message });
   }
 };
@@ -454,6 +469,7 @@ exports.getItemsBySupplier = async (req, res) => {
     
     res.status(200).json(items);
   } catch (error) {
+    logger.error('Error fetching items by supplier', { error });
     res.status(500).json({ message: 'Error fetching items by supplier', error: error.message });
   }
 };
@@ -479,6 +495,7 @@ exports.searchInventoryItems = async (req, res) => {
     
     res.status(200).json(items);
   } catch (error) {
+    logger.error('Error searching inventory items', { error });
     res.status(500).json({ message: 'Error searching inventory items', error: error.message });
   }
 };

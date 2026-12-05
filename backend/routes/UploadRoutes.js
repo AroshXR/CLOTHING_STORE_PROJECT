@@ -4,7 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const Upload = require('../models/Upload');
 const { protect } = require('../middleware/auth');
-const HttpError = require('../utils/HttpError');
+const { limit } = require('../middleware/rateLimits');
 const directory = path.join(__dirname, '..', 'uploads');
 const imageTypes = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp' };
 const upload = multer({
@@ -15,7 +15,7 @@ const upload = multer({
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (_req, file, done) => done(imageTypes[file.mimetype] ? null : new HttpError(400, 'Only PNG, JPEG, GIF and WebP images are accepted'), Boolean(imageTypes[file.mimetype]))
 });
-router.post('/image', protect, upload.single('image'), async (req, res) => {
+router.post('/image', protect, limit('upload'), upload.single('image'), async (req, res) => {
   if (!req.file) return res.status(400).json({ status: 'error', message: 'Select an image' });
   try { await Upload.create({ filename: req.file.filename, userId: req.user._id, originalName: req.file.originalname, mimeType: req.file.mimetype, size: req.file.size }); }
   catch (error) { fs.unlink(req.file.path, () => {}); throw error; }

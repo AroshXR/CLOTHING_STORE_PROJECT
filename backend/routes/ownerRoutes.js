@@ -2,6 +2,7 @@ const express = require("express");  // Replaced import with require
 const { protect, ownerOnly } = require("../middleware/auth");  // Replaced import with require
 const ownerController = require("../controllers/ownerController");  // Replaced import with require
 const upload = require("../middleware/multer");
+const { limit } = require('../middleware/rateLimits');
 
 const ownerRouter = express.Router();
 
@@ -9,13 +10,13 @@ const ownerRouter = express.Router();
 const h = (fnName) => {
   const fn = ownerController[fnName];
   if (typeof fn !== 'function') {
-    console.error(`[ownerRoutes] Missing handler: ${fnName}`);
+    require('../utils/logger').error('Owner route handler is missing', { handler: fnName });
     return (req, res) => res.status(500).json({ success: false, message: `Handler '${fnName}' not available` });
   }
   return fn;
 };
 
-ownerRouter.post("/add-outfit", protect, ownerOnly, upload.fields([
+ownerRouter.post("/add-outfit", protect, ownerOnly, limit('upload'), upload.fields([
     { name: 'mainImage', maxCount: 1 },
     { name: 'additionalImages', maxCount: 3 }
 ]), h('addOutfit'));
@@ -25,11 +26,11 @@ ownerRouter.post("/toggle-outfit", protect, ownerOnly, h('toggleOutfitAvailabili
 ownerRouter.post("/delete-outfit", protect, ownerOnly, h('deleteOutfit'));
 
 ownerRouter.get("/dashboard", protect, ownerOnly, h('getDashboardData'));
-ownerRouter.post("/update-image", protect, upload.single("image"), h('updateUserImage'));
+ownerRouter.post("/update-image", protect, limit('upload'), upload.single("image"), h('updateUserImage'));
 
 // Routes for editing outfits
 ownerRouter.get("/outfit/:outfitId", protect, ownerOnly, h('getOutfitById'));
-ownerRouter.put("/outfit/:outfitId", protect, ownerOnly, upload.fields([
+ownerRouter.put("/outfit/:outfitId", protect, ownerOnly, limit('upload'), upload.fields([
     { name: 'mainImage', maxCount: 1 },
     { name: 'additionalImages', maxCount: 3 }
 ]), h('updateOutfit'));

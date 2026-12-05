@@ -1,3 +1,4 @@
+const logger = require('../utils/logger').child({ component: 'emailService' });
 const nodemailer = require('nodemailer');
 const { getEmailBranding, escapeHtml } = require('./siteSettingsService');
 
@@ -51,37 +52,39 @@ const getTransporter = () => {
 const testEmailConnection = async () => {
   try {
     await getTransporter().verify();
-    console.log('Email service is ready to send messages');
+    logger.info('Email service is ready to send messages');
     return true;
   } catch (error) {
-    console.log('Email service configuration error:', error.message);
+    logger.error('Email service configuration error', { error });
     return false;
   }
 };
 
 // Send generic email (used by recruitment/applicant notifications)
 const sendEmail = async ({ to, subject, html, text }) => {
-  const hasSmtp = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
-  const hasEmail = Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS);
-  if (!hasSmtp && !hasEmail) {
+  const missing = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS'].filter((key) => !process.env[key]);
+  if (missing.length) {
+    logger.warn('Email skipped: SMTP configuration is incomplete', { missingSettings: missing });
     return { success: false, error: 'Email transporter not configured' };
   }
   const from = process.env.SMTP_FROM || process.env.EMAIL_USER || process.env.SMTP_USER;
   if (!from) {
+    logger.warn('Email skipped: sender is not configured');
     return { success: false, error: 'No from address configured' };
   }
   try {
     const info = await getTransporter().sendMail({ from, to, subject, html, text });
+    logger.info('Email sent', { messageId: info.messageId });
     return { success: true, messageId: info.messageId };
   } catch (error) {
-    console.error('[email] Failed to send email:', error.message);
+    logger.error('[email] Failed to send email:', error);
     return { success: false, error: error.message };
   }
 };
 
 // Send low stock alert email - AUTOMATIC ONLY
 const sendLowStockAlert = async (item, recipientEmail = process.env.STOCK_ALERT_EMAIL || process.env.EMAIL_USER || process.env.SMTP_USER) => {
-  console.log(`AUTOMATIC LOW STOCK ALERT: ${item.itemName} (${item.quantity}/${item.minimumStock} ${item.unit})`);
+  logger.info(`AUTOMATIC LOW STOCK ALERT: ${item.itemName} (${item.quantity}/${item.minimumStock} ${item.unit})`);
   
   try {
     const brand = await getEmailBranding();
@@ -205,10 +208,10 @@ const sendLowStockAlert = async (item, recipientEmail = process.env.STOCK_ALERT_
       `
     });
 
-    console.log(`AUTOMATIC EMAIL SENT: ${item.itemName} to ${recipientEmail}`);
+    logger.info('Low stock email sent', { itemId: String(item._id), messageId: emailResult.messageId });
     return { success: true, messageId: emailResult.messageId };
   } catch (error) {
-    console.error(`Failed to send low stock alert for ${item.itemName}:`, error.message);
+    logger.error('Low stock email failed', { itemId: String(item._id), error });
     return { success: false, error: error.message };
   }
 };
@@ -325,17 +328,17 @@ const sendBulkLowStockAlerts = async (items, recipientEmail = process.env.STOCK_
     };
 
     const result = await getTransporter().sendMail(mailOptions);
-    console.log(`Bulk low stock alert sent to ${recipientEmail}`);
+    logger.info('Bulk low stock alert sent', { itemCount: items.length, messageId: result.messageId });
     return { success: true, messageId: result.messageId };
   } catch (error) {
-    console.error(`Failed to send bulk low stock alert:`, error.message);
+    logger.error('Bulk low stock alert failed', { itemCount: items.length, error });
     return { success: false, error: error.message };
   }
 };
 
 // Send Pay on Return confirmation email
 const sendPayOnReturnEmail = async (booking, recipientEmail) => {
-  console.log(`Sending Pay on Return confirmation to: ${recipientEmail}`);
+  logger.info('Sending pay on return confirmation', { bookingId: String(booking._id) });
   
   try {
     const brand = await getEmailBranding();
@@ -568,17 +571,17 @@ const sendPayOnReturnEmail = async (booking, recipientEmail) => {
       `
     });
 
-    console.log(`Pay on Return email sent to ${recipientEmail}`);
+    logger.info('Pay on return email sent', { bookingId: String(booking._id), messageId: emailResult.messageId });
     return { success: true, messageId: emailResult.messageId };
   } catch (error) {
-    console.error(`Failed to send Pay on Return email:`, error.message);
+    logger.error('Pay on return email failed', { bookingId: String(booking._id), error });
     return { success: false, error: error.message };
   }
 };
 
 // Send return reminder email
 const sendReturnReminderEmail = async (booking, recipientEmail, prefetchedBrand = null) => {
-  console.log(`Sending return reminder to: ${recipientEmail}`);
+  logger.info('Sending return reminder', { bookingId: String(booking._id) });
   
   try {
     const brand = prefetchedBrand || await getEmailBranding();
@@ -847,10 +850,10 @@ const sendReturnReminderEmail = async (booking, recipientEmail, prefetchedBrand 
       `
     });
 
-    console.log(`Return reminder email sent to ${recipientEmail}`);
+    logger.info('Return reminder email sent', { bookingId: String(booking._id), messageId: emailResult.messageId });
     return { success: true, messageId: emailResult.messageId };
   } catch (error) {
-    console.error(`Failed to send return reminder email:`, error.message);
+    logger.error('Return reminder email failed', { bookingId: String(booking._id), error });
     return { success: false, error: error.message };
   }
 };

@@ -40,7 +40,13 @@ export function cartRequest(designs, local = localStorage, session = sessionStor
   return { direct: false, items: mergeItems([...customItems, ...browserItems]) };
 }
 export function clearPurchasedCart(request, local = localStorage, session = sessionStorage) {
-  if (request.direct) { session.removeItem('directPurchase'); return; }
+  if (request.direct) {
+    const direct = parse(session, 'directPurchase', null), current = rawItem(direct);
+    const bought = current && request.items?.find(item => key(item) === key(current));
+    if (bought && current.quantity > bought.quantity) session.setItem('directPurchase', JSON.stringify({ ...direct, quantity: current.quantity - bought.quantity }));
+    else if (bought || !Array.isArray(request.items)) session.removeItem('directPurchase');
+    return;
+  }
   const purchased = new Map(request.items.filter(item => item.kind !== 'custom').map(item => [key(item), item.quantity]));
   const remaining = parseArray(local, 'outletCart').flatMap(item => {
     const source = rawItem(item);

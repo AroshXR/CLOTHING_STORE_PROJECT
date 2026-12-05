@@ -597,7 +597,7 @@ const UserAccount = () => {
                                             <td>{o.itemSnapshot?.name || o.DesignID?.clothingType || 'Clothing order'}</td><td className={`orderStatus ${String(o.status || '').toLowerCase()}`}>{o.fulfillmentStatus || o.status || '-'}</td><td>{o.paymentStatus || 'pending'}</td>
                                             <td>{Number(o.Price ?? o.price ?? 0).toFixed(2)}</td>
                                             <td>{o.CreatedAt || o.createdAt}</td>
-                                            <td><Link className="account-button account-button--outline" to={'/orders/' + encodeURIComponent(o._id || o.OrderID)} aria-label={'View order ' + (o.OrderID || o._id)}>View details</Link></td>
+                                            <td><Link className="account-button account-button--outline" to={'/orders/' + encodeURIComponent(o._id || o.OrderID)} aria-label={'View order ' + (o.OrderID || o._id)}>View details</Link> <Link className="account-button account-button--outline" to={'/orders/' + encodeURIComponent(o._id) + '/tracking'} aria-label={'Track order ' + (o.OrderID || o._id)}>Track order</Link></td>
                                         </tr>
                                     ))}
                                 </tbody>

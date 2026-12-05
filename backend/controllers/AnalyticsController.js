@@ -1,3 +1,4 @@
+const logger = require('../utils/logger').child({ component: 'AnalyticsController' });
 const Order = require('../models/OrderModel');
 const ClothingItem = require('../models/ClothingItemModel');
 const Applicant = require('../models/ApplicantModel');
@@ -20,7 +21,7 @@ const getOverviewAnalytics = async (req, res) => {
       averageOrderValue: Math.round(averageOrderValue * 100) / 100
     });
   } catch (error) {
-    console.error('Error fetching overview analytics:', error);
+    logger.error('Error fetching overview analytics:', error);
     res.status(500).json({ error: 'Failed to fetch overview analytics' });
   }
 };
@@ -47,7 +48,7 @@ const getStockAnalytics = async (req, res) => {
       outOfStockCount: result?.outOfStockCount || 0
     });
   } catch (error) {
-    console.error('Error fetching stock analytics:', error);
+    logger.error('Error fetching stock analytics:', error);
     res.status(500).json({ error: 'Failed to fetch stock analytics' });
   }
 };
@@ -64,7 +65,7 @@ const getRecentOrders = async (req, res) => {
 
     res.json({ orders });
   } catch (error) {
-    console.error('Error fetching recent orders:', error);
+    logger.error('Error fetching recent orders:', error);
     res.status(500).json({ error: 'Failed to fetch recent orders' });
   }
 };
@@ -80,7 +81,7 @@ const getRecentApplications = async (req, res) => {
 
     res.json({ applicants });
   } catch (error) {
-    console.error('Error fetching recent applications:', error);
+    logger.error('Error fetching recent applications:', error);
     res.status(500).json({ error: 'Failed to fetch recent applications' });
   }
 };

@@ -1,8 +1,12 @@
+const logger = require('../utils/logger').child({ component: 'CustomizerPricesController' });
 const CustomizerPrices = require('../models/CustomizerPricesModel');
 const { defaultPrices } = require('../config/commerce');
 const { getPatternPreset, withPatternPresets } = require('../config/patternPresets');
 
-const failure = (res, message, error) => res.status(500).json({ status: 'error', message, error: error.message });
+const failure = (res, message, error) => {
+  logger.error(message, { error });
+  return res.status(500).json({ status: 'error', message, error: error.message });
+};
 const missing = (res, message) => res.status(404).json({ status: 'error', message });
 
 // Only explicit admin writes initialize or enrich stored configuration.

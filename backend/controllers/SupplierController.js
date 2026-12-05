@@ -1,3 +1,4 @@
+const logger = require('../utils/logger').child({ component: 'SupplierController' });
 const Supplier = require('../models/SupplierModel');
 const SupplierOrder = require('../models/SupplierOrderModel');
 const MaterialInventory = require('../models/MaterialInventoryModel');
@@ -92,10 +93,10 @@ const addItemsToInventory = async (order) => {
       inventoryItems.push(...createdDocs);
     }
     
-    console.log(`Added ${inventoryItems.length} items to inventory from order ${order._id}`);
+    logger.info(`Added ${inventoryItems.length} items to inventory from order ${order._id}`);
     return inventoryItems;
   } catch (error) {
-    console.error('Error adding items to inventory:', error);
+    logger.error('Error adding items to inventory:', error);
     throw error;
   }
 };
@@ -125,7 +126,7 @@ exports.getAllSuppliers = async (req, res) => {
 
     res.status(200).json(suppliersWithOrderCounts);
   } catch (error) {
-    console.error('Error fetching suppliers:', error);
+    logger.error('Error fetching suppliers:', error);
     res.status(500).json({ message: 'Error fetching suppliers', error: error.message });
   }
 };
@@ -139,6 +140,7 @@ exports.getSupplier = async (req, res) => {
     }
     res.status(200).json(supplier);
   } catch (error) {
+    logger.error('Error fetching supplier', { error });
     res.status(500).json({ message: 'Error fetching supplier', error: error.message });
   }
 };
@@ -146,7 +148,7 @@ exports.getSupplier = async (req, res) => {
 // Create new supplier
 exports.createSupplier = async (req, res) => {
   try {
-    console.log('Creating supplier with data:', req.body);
+    logger.debug('Creating supplier');
     
     // Handle empty registration number
     if (req.body.companyDetails && !req.body.companyDetails.registrationNumber) {
@@ -154,12 +156,11 @@ exports.createSupplier = async (req, res) => {
     }
     
     const supplier = new Supplier(req.body);
-    console.log('Supplier model created:', supplier);
     const savedSupplier = await supplier.save();
-    console.log('Supplier saved successfully:', savedSupplier);
+    logger.info('Supplier created', { supplierId: String(savedSupplier._id) });
     res.status(201).json(savedSupplier);
   } catch (error) {
-    console.error('Error creating supplier:', error);
+    logger.error('Error creating supplier:', error);
     res.status(400).json({ message: 'Error creating supplier', error: error.message });
   }
 };
@@ -177,6 +178,7 @@ exports.updateSupplier = async (req, res) => {
     }
     res.status(200).json(supplier);
   } catch (error) {
+    logger.error('Error updating supplier', { error });
     res.status(400).json({ message: 'Error updating supplier', error: error.message });
   }
 };
@@ -194,6 +196,7 @@ exports.deleteSupplier = async (req, res) => {
     
     res.status(200).json({ message: 'Supplier deleted successfully' });
   } catch (error) {
+    logger.error('Error deleting supplier', { error });
     res.status(500).json({ message: 'Error deleting supplier', error: error.message });
   }
 };
@@ -204,6 +207,7 @@ exports.getAllOrders = async (req, res) => {
     const orders = await SupplierOrder.find().populate('supplierId').sort({ createdAt: -1 });
     res.status(200).json(orders);
   } catch (error) {
+    logger.error('Error fetching orders', { error });
     res.status(500).json({ message: 'Error fetching orders', error: error.message });
   }
 };
@@ -217,6 +221,7 @@ exports.getOrder = async (req, res) => {
     }
     res.status(200).json(order);
   } catch (error) {
+    logger.error('Error fetching order', { error });
     res.status(500).json({ message: 'Error fetching order', error: error.message });
   }
 };
@@ -237,6 +242,7 @@ exports.createOrder = async (req, res) => {
     
     res.status(201).json(savedOrder);
   } catch (error) {
+    logger.error('Error creating order', { error });
     res.status(400).json({ message: 'Error creating order', error: error.message });
   }
 };
@@ -268,8 +274,9 @@ exports.updateOrder = async (req, res) => {
             inventoryItems
           });
         } catch (inventoryError) {
-          console.error('Error adding items to inventory, rolling back order status:', inventoryError);
-          await SupplierOrder.findByIdAndUpdate(claimed._id, { $set: { status: previousOrder.status } }).catch(() => {});
+          logger.error('Error adding items to inventory, rolling back order status:', inventoryError);
+          await SupplierOrder.findByIdAndUpdate(claimed._id, { $set: { status: previousOrder.status } })
+            .catch(error => logger.error('Supplier order status rollback failed', { error, orderId: String(claimed._id) }));
           return res.status(500).json({
             message: 'Failed to add items to inventory; order status was rolled back',
             error: inventoryError.message
@@ -288,6 +295,7 @@ exports.updateOrder = async (req, res) => {
     }
     res.status(200).json(order);
   } catch (error) {
+    logger.error('Error updating order', { error });
     res.status(400).json({ message: 'Error updating order', error: error.message });
   }
 };
@@ -309,6 +317,7 @@ exports.deleteOrder = async (req, res) => {
     
     res.status(200).json({ message: 'Order deleted successfully' });
   } catch (error) {
+    logger.error('Error deleting order', { error });
     res.status(500).json({ message: 'Error deleting order', error: error.message });
   }
 };
@@ -332,6 +341,7 @@ exports.getDashboardStats = async (req, res) => {
       totalValue: orderStats.reduce((sum, s) => sum + (s.totalValue || 0), 0)
     });
   } catch (error) {
+    logger.error('Error fetching dashboard stats', { error });
     res.status(500).json({ message: 'Error fetching dashboard stats', error: error.message });
   }
 };
@@ -339,7 +349,7 @@ exports.getDashboardStats = async (req, res) => {
 // Fix supplier order counts - recalculate totalOrders for all suppliers
 exports.fixSupplierOrderCounts = async (req, res) => {
   try {
-    console.log('Starting supplier order count fix...');
+    logger.info('Starting supplier order count fix...');
     
     const suppliers = await Supplier.find();
     const statsMap = await getSupplierOrderStatsMap(suppliers.map(s => s._id));
@@ -372,7 +382,7 @@ exports.fixSupplierOrderCounts = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Error fixing supplier order counts:', error);
+    logger.error('Error fixing supplier order counts:', error);
     res.status(500).json({ message: 'Error fixing supplier order counts', error: error.message });
   }
 };

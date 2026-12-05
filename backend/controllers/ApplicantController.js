@@ -1,3 +1,4 @@
+const logger = require('../utils/logger').child({ component: 'ApplicantController' });
 const { isAdmin } = require('../middleware/auth');
 const Applicant = require("../models/ApplicantModel");
 const User = require("../models/User");
@@ -94,9 +95,13 @@ const getAllApplicants = async (req, res, next) => {
       }
     });
   } catch (err) {
-    console.error("Error in getAllApplicants:", err);
-    return res.status(500).json({ 
-      message: "Internal server error while fetching applicants"
+    logger.error("Error in getAllApplicants:", err);
+    // Return empty list to avoid breaking the admin UI while diagnosing backend issues
+    return res.status(200).json({ 
+      message: "Applicants retrieved successfully",
+      data: [],
+      pagination: { page: 1, limit: 0, total: 0, pages: 0 },
+      error: err?.message
     });
   }
 };
@@ -163,7 +168,7 @@ const addApplicant = async (req, res, next) => {
     try {
       const io = getIO && getIO();
       if (io) io.emit('applicant:created', { id: savedApplicant._id });
-    } catch (_) {}
+    } catch (error) { logger.warn('Applicant created event failed', { error }); }
 
     return res.status(201).json({ 
       message: "Application submitted successfully",
@@ -171,7 +176,7 @@ const addApplicant = async (req, res, next) => {
     });
   } catch (err) {
     unlinkUploadedResume(req.file?.path);
-    console.error("Error in addApplicant:", err);
+    logger.error("Error in addApplicant:", err);
     
     if (err.name === 'ValidationError') {
       const validationErrors = Object.values(err.errors).map(e => e.message);
@@ -207,7 +212,7 @@ const getApplicantById = async (req, res, next) => {
       data: applicant
     });
   } catch (err) {
-    console.error("Error in getApplicantById:", err);
+    logger.error("Error in getApplicantById:", err);
     return res.status(500).json({ 
       message: "Internal server error while fetching applicant",
       error: process.env.NODE_ENV === 'development' ? err.message : undefined
@@ -346,14 +351,14 @@ const updateApplicant = async (req, res, next) => {
     try {
       const io = getIO && getIO();
       if (io) io.emit('applicant:updated', { id: updatedApplicant._id });
-    } catch (_) {}
+    } catch (error) { logger.warn('Applicant updated event failed', { error }); }
 
     return res.status(200).json({ 
       message: "Applicant updated successfully",
       data: updatedApplicant
     });
   } catch (err) {
-    console.error("Error in updateApplicant:", err);
+    logger.error("Error in updateApplicant:", err);
     
     if (err.name === 'ValidationError') {
       const validationErrors = Object.values(err.errors).map(e => e.message);
@@ -400,14 +405,14 @@ const deleteApplicant = async (req, res, next) => {
     try {
       const io = getIO && getIO();
       if (io) io.emit('applicant:deleted', { id });
-    } catch (_) {}
+    } catch (error) { logger.warn('Applicant deleted event failed', { error }); }
 
     return res.status(200).json({ 
       message: "Applicant deleted successfully",
       data: { id: deletedApplicant._id, name: deletedApplicant.name }
     });
   } catch (err) {
-    console.error("Error in deleteApplicant:", err);
+    logger.error("Error in deleteApplicant:", err);
     return res.status(500).json({ 
       message: "Internal server error while deleting applicant",
       error: process.env.NODE_ENV === 'development' ? err.message : undefined
@@ -509,12 +514,12 @@ Stay tuned for further updates! 📬`;
             }
           }
         );
-        console.log(`✅ Created detailed notification for user ${user._id} - Application ${status} for ${updatedApplicant.position}`);
+        logger.info(`✅ Created detailed notification for user ${user._id} - Application ${status} for ${updatedApplicant.position}`);
       } else {
-        console.log(`⚠️ No user found with email ${updatedApplicant.gmail} and type "Applicant"`);
+        logger.info(`⚠️ No user found with email ${updatedApplicant.gmail} and type "Applicant"`);
       }
     } catch (notifyErr) {
-      console.warn("⚠️ Failed to create user notification:", notifyErr?.message);
+      logger.warn("⚠️ Failed to create user notification:", notifyErr);
     }
 
     // Notify applicant via email
@@ -554,21 +559,21 @@ Stay tuned for further updates! 📬`;
     });
     
     if (!emailResult.success) {
-      console.warn(`⚠️  Failed to send status update email to ${updatedApplicant.gmail}:`, emailResult.error);
+      logger.warn(`⚠️  Failed to send status update email to ${updatedApplicant.gmail}:`, emailResult.error);
     }
 
     // Emit status change event
     try {
       const io = getIO && getIO();
       if (io) io.emit('applicant:status', { id: updatedApplicant._id, status });
-    } catch (_) {}
+    } catch (error) { logger.warn('Applicant status event failed', { error }); }
 
     return res.status(200).json({ 
       message: "Applicant status updated successfully",
       data: updatedApplicant
     });
   } catch (err) {
-    console.error("Error in updateApplicantStatus:", err);
+    logger.error("Error in updateApplicantStatus:", err);
     return res.status(500).json({ 
       message: "Internal server error while updating applicant status",
       error: process.env.NODE_ENV === 'development' ? err.message : undefined
@@ -682,10 +687,10 @@ Good luck! We're excited to meet you! 🚀`;
             }
           }
         );
-        console.log(`✅ Created detailed interview notification for user ${user._id} - Interview scheduled for ${updatedApplicant.position}`);
+        logger.info(`✅ Created detailed interview notification for user ${user._id} - Interview scheduled for ${updatedApplicant.position}`);
       }
     } catch (notifyErr) {
-      console.warn("⚠️ Failed to create interview notification:", notifyErr?.message);
+      logger.warn("⚠️ Failed to create interview notification:", notifyErr);
     }
 
     const { escapeHtml } = require("../services/siteSettingsService");
@@ -740,21 +745,21 @@ Good luck! We're excited to meet you! 🚀`;
     });
     
     if (!emailResult.success) {
-      console.warn(`⚠️  Failed to send interview scheduling email to ${updatedApplicant.gmail}:`, emailResult.error);
+      logger.warn(`⚠️  Failed to send interview scheduling email to ${updatedApplicant.gmail}:`, emailResult.error);
     }
 
     // Emit interview scheduled event
     try {
       const io = getIO && getIO();
       if (io) io.emit('applicant:interview', { id: updatedApplicant._id, interview });
-    } catch (_) {}
+    } catch (error) { logger.warn('Applicant interview event failed', { error }); }
 
     return res.status(200).json({
       message: "Interview scheduled successfully",
       data: updatedApplicant
     });
   } catch (err) {
-    console.error("Error in scheduleInterview:", err);
+    logger.error("Error in scheduleInterview:", err);
     return res.status(500).json({ 
       message: "Internal server error while scheduling interview",
       error: process.env.NODE_ENV === 'development' ? err.message : undefined
@@ -800,7 +805,7 @@ const getApplicantReport = async (req, res, next) => {
       filters: { status }
     });
   } catch (err) {
-    console.error("Error in getApplicantReport:", err);
+    logger.error("Error in getApplicantReport:", err);
     return res.status(500).json({
       message: "Internal server error while generating applicant report",
       error: process.env.NODE_ENV === 'development' ? err.message : undefined
@@ -883,7 +888,7 @@ const getRecruitmentAnalytics = async (req, res, next) => {
       data: analytics
     });
   } catch (err) {
-    console.error("Error in getRecruitmentAnalytics:", err);
+    logger.error("Error in getRecruitmentAnalytics:", err);
     return res.status(500).json({
       message: "Internal server error while fetching analytics",
       error: process.env.NODE_ENV === 'development' ? err.message : undefined

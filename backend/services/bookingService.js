@@ -95,11 +95,16 @@ exports.recordCollection = async (user, id) => {
   return runTransaction(async session => {
     const booking = await Booking.findById(id).session(session);
     if (!booking || (!isAdmin(user) && String(booking.owner) !== String(user._id))) throw new HttpError(404, 'Booking not found');
+    if (booking.paymentMethod === 'payhere') throw new HttpError(409, 'PayHere rental payments are confirmed online and cannot be collected as cash');
     if (booking.paymentStatus === 'paid') return booking;
     if (booking.status !== 'confirmed' || booking.paymentStatus !== 'pending' || !booking.paymentId) throw new HttpError(409, 'A cash collection arrangement is required first');
     booking.paymentStatus = 'paid'; await booking.save({ session });
     await Order.updateMany({ BookingID: booking._id, PaymentID: String(booking.paymentId) },
-      { $set: { paymentStatus: 'completed', fulfillmentStatus: 'in_progress', status: 'processing' } }, { session });
+      { $set: { paymentStatus: 'completed' } }, { session });
+    // Existing untracked rentals may enter their legacy collection flow. A payment
+    // receipt must not downgrade a tracked collection that is already handed over.
+    await Order.updateMany({ BookingID: booking._id, PaymentID: String(booking.paymentId), deliveryId: null, fulfillmentStatus: 'pending' },
+      { $set: { fulfillmentStatus: 'in_progress', status: 'processing' } }, { session });
     const remaining = await Order.exists({ PaymentID: String(booking.paymentId), paymentStatus: { $ne: 'completed' } }).session(session);
     await Payment.updateOne({ _id: booking.paymentId }, { $set: { status: remaining ? 'processing' : 'completed', ...(!remaining ? { paidAt: new Date() } : {}) } }, { session });
     return booking;

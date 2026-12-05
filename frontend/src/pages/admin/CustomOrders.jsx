@@ -86,6 +86,7 @@ export default function AdminCustomOrders() {
             {next && <button type="button" disabled={Boolean(updatingStatusId)} onClick={() => updateStatus(order._id, next)}>
               {updatingStatusId === order._id ? 'Updating…' : productionLabel(next, true)}
             </button>}
+            {order.salesOrderId && <Link to={'/admin/deliveries?view=queue&orderId=' + encodeURIComponent(order.salesOrderId)}>Manage delivery</Link>}
           </article>;
         })}
         {!orders.length && <p>No orders found.</p>}

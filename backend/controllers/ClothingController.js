@@ -1,3 +1,4 @@
+const logger = require('../utils/logger').child({ component: 'ClothingController' });
 const { isAdmin } = require('../middleware/auth');
 const ClothingItem = require('../models/ClothingItemModel');
 const Order = require('../models/OrderModel');
@@ -24,7 +25,7 @@ exports.getAll = async (req, res) => {
     const items = await ClothingItem.find(query).sort({ createdAt: -1 }).lean();
     return res.status(200).json(items);
   } catch (err) {
-    console.error('Error fetching clothing items:', err);
+    logger.error('Error fetching clothing items:', err);
     return res.status(500).json({ message: 'Failed to fetch clothing items' });
   }
 };
@@ -64,7 +65,7 @@ exports.report = async (req, res) => {
 
     res.json({ count: data.length, data });
   } catch (err) {
-    console.error('Error generating clothing report:', err);
+    logger.error('Error generating clothing report:', err);
     res.status(500).json({ message: 'Failed to generate report' });
   }
 };
@@ -179,7 +180,7 @@ exports.salesTimeSeries = async (req, res) => {
 
     return res.status(200).json(responsePayload);
   } catch (err) {
-    console.error('Error generating sales time series:', err);
+    logger.error('Error generating sales time series:', err);
     return res.status(500).json({ message: 'Failed to generate sales time series' });
   }
 };
@@ -192,7 +193,7 @@ exports.getById = async (req, res) => {
     }
     return res.status(200).json(item);
   } catch (err) {
-    console.error('Error fetching clothing item:', err);
+    logger.error('Error fetching clothing item:', err);
     return res.status(500).json({ message: 'Failed to fetch clothing item' });
   }
 };
@@ -203,7 +204,7 @@ exports.create = async (req, res) => {
     const saved = await item.save();
     return res.status(201).json(saved);
   } catch (err) {
-    console.error('Error creating clothing item:', err);
+    logger.error('Error creating clothing item:', err);
     return res.status(400).json({ message: 'Failed to create clothing item', error: err.message });
   }
 };
@@ -221,7 +222,7 @@ exports.update = async (req, res) => {
     }
     return res.status(200).json(updated);
   } catch (err) {
-    console.error('Error updating clothing item:', err);
+    logger.error('Error updating clothing item:', err);
     return res.status(400).json({ message: 'Failed to update clothing item', error: err.message });
   }
 };
@@ -234,7 +235,7 @@ exports.remove = async (req, res) => {
     }
     return res.status(200).json({ message: 'Item archived; order and stock history retained' });
   } catch (err) {
-    console.error('Error deleting clothing item:', err);
+    logger.error('Error deleting clothing item:', err);
     return res.status(500).json({ message: 'Failed to delete clothing item' });
   }
 };
@@ -264,7 +265,7 @@ exports.addReview = async (req, res) => {
     await item.save();
     return res.status(201).json({ message: 'Review added', reviews: item.reviews, rating: item.rating, numReviews: item.numReviews });
   } catch (err) {
-    console.error('Error adding review:', err);
+    logger.error('Error adding review:', err);
     return res.status(500).json({ message: 'Failed to add review' });
   }
 };
