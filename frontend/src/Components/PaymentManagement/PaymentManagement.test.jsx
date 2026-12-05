@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import PaymentManagement from './PaymentManagement';
+import { openPayHere } from '../../utils/payhere';
+vi.mock('../../utils/payhere', () => ({ openPayHere: vi.fn() }));
 vi.mock('axios', () => ({ __esModule: true, default: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('../../AuthGuard/authGuard', () => ({ useAuth: () => ({ currentUser: { email: 'customer@example.com' } }) }));
 vi.mock('../../config/api', () => ({ apiUrl: path => path }));
@@ -13,6 +15,10 @@ const productId = '123456789012345678901234';
 const quote = { items: [{ kind: 'product', sourceId: productId, name: 'Shirt', quantity: 1, totalPrice: 30 }], subtotal: 30, tax: 2.4, shipping: 0, shippingMethod: 'collection', giftWrapFee: 0, total: 32.4 };
 beforeEach(() => {
   vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear();
+  axios.get.mockReset(); axios.post.mockReset(); openPayHere.mockReset();
+  axios.get.mockImplementation(url => url === '/payment/methods'
+    ? Promise.resolve({ data: { data: { payhere: { enabled: true }, currency: 'LKR' } } })
+    : Promise.reject(new Error('Unexpected request')));
   sessionStorage.setItem('directPurchase', JSON.stringify({ type: 'product', id: productId, quantity: 1 }));
   localStorage.setItem('outletCart', JSON.stringify([{ _id: 'another-item', quantity: 2 }]));
 });
@@ -56,8 +62,73 @@ test('checkout uses the explicit bag selection without depending on customizer l
   axios.post.mockResolvedValue({ data: { data: quote } });
   render(<MemoryRouter initialEntries={[{ pathname: '/paymentManagement', state: { cartItems: items } }]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><PaymentManagement /></MemoryRouter>);
   await screen.findByText('Shirt');
-  expect(axios.get).not.toHaveBeenCalled();
+  expect(axios.get.mock.calls.some(([url]) => url === '/cloth-customizer')).toBe(false);
   expect(axios.post).toHaveBeenCalledWith('/payment/quote', expect.objectContaining({ items }), expect.anything());
+});
+
+const invoiceId = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+const onlineResult = state => ({ paymentId: invoiceId, paymentMethod: 'payhere', currency: 'LKR', total: 32.4,
+  status: state === 'paid' ? 'completed' : 'pending', payhereState: state, needsReview: false,
+  expiresAt: new Date(Date.now() + 1800000).toISOString(), orders: [{ _id: 'online-order', orderId: 'ORD-ONLINE', itemName: 'Shirt' }] });
+async function selectOnlineCollection() {
+  await screen.findByText('Shirt');
+  fireEvent.change(screen.getByLabelText('Delivery method'), { target: { value: 'collection' } });
+  for (const [name, value] of [['First name', 'Sandbox'], ['Last name', 'Buyer'], ['Phone', '0771234567']]) fireEvent.change(screen.getByLabelText(name), { target: { value } });
+  await waitFor(() => expect(screen.getByText('Continue')).toBeEnabled());
+  fireEvent.click(screen.getByText('Continue'));
+  await waitFor(() => expect(screen.getByRole('radio', { name: /PayHere sandbox/ })).toBeEnabled());
+  fireEvent.click(screen.getByRole('radio', { name: /PayHere sandbox/ }));
+  fireEvent.change(screen.getByLabelText('Street address'), { target: { value: '10 Test Road' } });
+  fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Colombo' } });
+  fireEvent.click(screen.getByText('Continue')); fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByRole('button', { name: 'Pay with PayHere' }));
+}
+
+test('PayHere popup completion alone does not confirm payment or clear the cart', async () => {
+  let state = 'pending';
+  axios.post.mockImplementation(url => Promise.resolve({ data: { data: url === '/payment/quote' ? { ...quote, currency: 'LKR' } : onlineResult('pending') } }));
+  axios.get.mockImplementation(url => Promise.resolve({ data: { data: url === '/payment/methods' ? { payhere: { enabled: true } }
+    : url.endsWith('/payhere') ? { sandbox: true, order_id: 'PH-TEST' } : onlineResult(state) } }));
+  openPayHere.mockResolvedValue('finished');
+  render(<MemoryRouter><PaymentManagement /></MemoryRouter>);
+  await selectOnlineCollection();
+  await screen.findByText('Awaiting payment confirmation');
+  await waitFor(() => expect(openPayHere).toHaveBeenCalledTimes(1));
+  expect(screen.queryByText('Thank you for your order')).not.toBeInTheDocument();
+  expect(sessionStorage.getItem('directPurchase')).not.toBeNull();
+  const orderBody = axios.post.mock.calls.find(([url]) => url === '/payment')[1];
+  expect(orderBody).toMatchObject({ paymentMethod: 'payhere', deliveryDetails: { address: '10 Test Road', city: 'Colombo', country: 'Sri Lanka' } });
+  state = 'paid';
+  await screen.findByText('Thank you for your order', {}, { timeout: 4500 });
+  expect(screen.getByText('Your PayHere sandbox payment has been verified.')).toBeInTheDocument();
+  expect(sessionStorage.getItem('directPurchase')).toBeNull();
+  expect(JSON.parse(localStorage.getItem('outletCart'))).toEqual([{ _id: 'another-item', quantity: 2 }]);
+}, 10000);
+
+test('dismissing PayHere keeps the reservation and retries the same invoice instead of creating another order', async () => {
+  axios.post.mockImplementation(url => Promise.resolve({ data: { data: url === '/payment/quote' ? quote : onlineResult('pending') } }));
+  axios.get.mockImplementation(url => Promise.resolve({ data: { data: url === '/payment/methods' ? { payhere: { enabled: true } }
+    : url.endsWith('/payhere') ? { sandbox: true, order_id: 'PH-TEST' } : onlineResult('pending') } }));
+  openPayHere.mockResolvedValue('dismissed');
+  render(<MemoryRouter><PaymentManagement /></MemoryRouter>);
+  await selectOnlineCollection();
+  const retry = await screen.findByRole('button', { name: 'Continue with PayHere' });
+  expect(sessionStorage.getItem('directPurchase')).not.toBeNull();
+  fireEvent.click(retry);
+  await waitFor(() => expect(openPayHere).toHaveBeenCalledTimes(2));
+  expect(axios.post.mock.calls.filter(([url]) => url === '/payment')).toHaveLength(1);
+  expect(screen.queryByText('Thank you for your order')).not.toBeInTheDocument();
+});
+
+test('a refreshed checkout resumes its stored invoice and verifies it without creating another order', async () => {
+  sessionStorage.setItem('payhere-pending-customer@example.com', JSON.stringify({ paymentId: invoiceId,
+    cart: { direct: true, items: [{ kind: 'product', id: productId, quantity: 1 }] } }));
+  axios.get.mockImplementation(url => Promise.resolve({ data: { data: url === '/payment/methods' ? { payhere: { enabled: true } } : onlineResult('paid') } }));
+  render(<MemoryRouter><PaymentManagement /></MemoryRouter>);
+  await screen.findByText('Thank you for your order');
+  expect(axios.post).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem('directPurchase')).toBeNull();
+  expect(screen.getByRole('link', { name: 'View order details for Shirt' })).toHaveAttribute('href', '/orders/online-order');
 });
 
 test('review can return to contact details without losing values or placing an order', async () => {

@@ -33,7 +33,7 @@ test('overview shows distinct checkout and quantity metrics with links to every 
   expect(within(screen.getByText('Checkouts', { exact: true }).closest('article')).getByText('10')).toBeInTheDocument();
   expect(within(screen.getByText('Items ordered', { exact: true }).closest('article')).getByText('30')).toBeInTheDocument();
   expect(screen.getByText('$1,080.00')).toBeInTheDocument();
-  expect(screen.getByRole('navigation', { name: 'Admin management' }).querySelectorAll('a')).toHaveLength(12);
+  expect(within(screen.getByRole('navigation', { name: 'Admin management' })).getByRole('link', { name: /Delivery management/ })).toHaveAttribute('href', '/admin/deliveries');
   expect(screen.getByRole('region', { name: 'Live store activity' })).toBeInTheDocument();
 });
 test('all-time and collection-date filters are applied without invalid dates or stale pagination', async () => {

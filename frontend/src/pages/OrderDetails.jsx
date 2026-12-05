@@ -10,10 +10,10 @@ import GarmentIllustration from '../Components/clothing-customizer/studio/Garmen
 import { loadDesign, panelLabel } from '../Components/clothing-customizer/studio/design';
 import { designGarmentLabel, getGarment } from '../Components/clothing-customizer/studio/garments';
 import { productionLabel } from '../utils/production';
+import { formatMoney } from '../utils/money';
 import './OrderDetails.css';
 
 const OrderDesignPreview = lazy(() => import('../Components/clothing-customizer/studio/OrderDesignPreview'));
-const money = value => '$' + Number(value || 0).toFixed(2);
 const label = value => value ? String(value).replace(/_/g, ' ').replace(/^./, letter => letter.toUpperCase()) : 'Unavailable';
 const date = value => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : 'Unavailable';
 const shippingLabels = { standard: 'Standard delivery', express: 'Express delivery', overnight: 'Overnight delivery', collection: 'Collect in person' };
@@ -40,6 +40,7 @@ export default function OrderDetails() {
   const from = location.state?.returnTo;
   const adminReturn = currentUser?.type === 'Admin' || currentUser?.role === 'admin' ? typeof from === 'string' && /^\/(admin-hub|orderSummary)(\?|$)/.test(from) ? from : '/admin-hub' : null;
   const [order, setOrder] = useState(null), [payment, setPayment] = useState(null);
+  const money = value => formatMoney(value, payment?.currency);
   const [loading, setLoading] = useState(true), [error, setError] = useState(''), [paymentError, setPaymentError] = useState('');
   const [revision, setRevision] = useState(0);
 
@@ -87,6 +88,7 @@ export default function OrderDetails() {
   return <AccountPage className="order-details-page" title="Order details." eyebrow={adminReturn ? 'ADMIN / ORDER DETAILS' : undefined} navigation={!adminReturn} description={adminReturn ? 'Review the purchased item, saved design, delivery and payment details.' : 'Your item, just as you ordered it. Review its design, delivery and payment details.'} actions={<Link className="account-button account-button--outline" to={adminReturn || '/user/account'}><ArrowLeft size={16} aria-hidden="true" />{adminReturn ? 'Back to dashboard' : 'Back to my orders'}</Link>}>
     {loading ? <p className="account-state" role="status">Loading your order…</p> : error ? <div className="account-feedback" role="alert"><p>{error}</p><button type="button" onClick={() => setRevision(value => value + 1)}>Try again</button></div> : order && <>
       <div className="order-details-heading"><div><span className="ed-kicker">ORDER NUMBER</span><strong>{order.OrderID || order._id}</strong><p>Placed on {date(order.CreatedAt || order.createdAt)}</p></div><span className="order-details-status">{productionLabel(order.fulfillmentStatus || order.status)}</span></div>
+      <p><Link className="account-button account-button--outline" to={'/orders/' + encodeURIComponent(order._id || id) + '/tracking'}><Package size={16} aria-hidden="true" />Track delivery or collection</Link></p>
       <div className="order-details-grid">
         <section className="order-details-preview" aria-label="Item preview">
           {design ? <PreviewBoundary key={id} fallback={<ItemVisual item={item} design={design} />}><Suspense fallback={<p className="account-state" role="status">Loading your 3D preview…</p>}><OrderDesignPreview design={design} /></Suspense></PreviewBoundary> : <ItemVisual item={item} />}

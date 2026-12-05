@@ -1,11 +1,15 @@
 const router = require('express').Router();
 const { protect, adminOnly } = require('../middleware/auth');
 const controller = require('../controllers/PaymentController');
+const { limit } = require('../middleware/rateLimits');
 router.use(protect);
-router.post('/quote', controller.quote);
-router.post('/', controller.createPaymentDetails);
+router.get('/methods', controller.paymentMethods);
+router.post('/quote', limit('quote'), controller.quote);
+router.post('/', limit('checkout'), controller.createPaymentDetails);
 router.get('/', adminOnly, controller.getAllPaymentDetails);
 router.get('/statistics', adminOnly, controller.getPaymentStatistics);
+router.get('/:id/status', controller.checkoutStatus);
+router.get('/:id/payhere', controller.startPayhere);
 router.get('/:id', controller.getPaymentDetailsById);
 router.patch('/:id/status', adminOnly, controller.updatePaymentStatus);
 router.delete('/:id', adminOnly, controller.deletePaymentDetails);

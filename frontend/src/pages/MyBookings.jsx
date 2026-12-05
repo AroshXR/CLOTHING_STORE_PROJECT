@@ -100,10 +100,12 @@ const MyBookings = () => {
                 <button type="button" className="account-button--outline" onClick={() => {
                   sessionStorage.setItem('directPurchase', JSON.stringify({ type: 'booking', id: booking._id, bookingId: booking._id, quantity: 1 }));
                   navigate('/paymentManagement');
-                }}>Arrange cash collection</button>
+                }}>Checkout</button>
               </>}
-              {booking.paymentStatus === 'pending' && <p className="rental-payment-note">Cash due on collection</p>}
-              {booking.paymentStatus === 'paid' && <p className="rental-payment-note">Cash payment received</p>}
+              {booking.paymentStatus === 'pending' && <p className="rental-payment-note">{booking.paymentMethod === 'payhere' ? 'Awaiting PayHere confirmation' : 'Cash due on collection'}</p>}
+              {booking.paymentStatus === 'pending' && booking.paymentMethod === 'payhere' && booking.paymentId && <button type="button" onClick={() => navigate('/paymentManagement?paymentId=' + encodeURIComponent(booking.paymentId))}>Resume payment</button>}
+              {booking.paymentStatus === 'paid' && <p className="rental-payment-note">{booking.paymentMethod === 'payhere' ? 'PayHere payment received' : 'Cash payment received'}</p>}
+              {booking.paymentId && <Link className="account-button account-button--outline" to="/deliveries">View collection tracking</Link>}
               {booking.status === 'pending' && <button type="button" onClick={() => navigate(`/edit-booking/${booking._id}`)}>Edit booking</button>}
               {booking.status === 'pending' && !['pending', 'paid'].includes(booking.paymentStatus) && <button type="button" className="account-button--danger" onClick={async () => {
                 if (!window.confirm('Are you sure you want to remove this booking?')) return;

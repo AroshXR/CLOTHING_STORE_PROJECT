@@ -17,18 +17,18 @@ beforeEach(() => { vi.clearAllMocks(); sessionStorage.clear(); axios.get.mockRes
 test('keeps booking payment and edit actions restricted by status', async () => {
   axios.get.mockResolvedValue({ data: { success: true, bookings: [booking, { ...booking, _id: 'paid', outfit: { ...booking.outfit, model: 'Paid' }, paymentStatus: 'paid' }, { ...booking, _id: 'pending', outfit: { ...booking.outfit, model: 'Pending' }, status: 'pending' }] } });
   show(); const confirmed = await screen.findByRole('article', { name: 'Linen Suit' });
-  expect(within(confirmed).getByRole('button', { name: 'Arrange cash collection' })).toBeInTheDocument();
+  expect(within(confirmed).getByRole('button', { name: 'Checkout' })).toBeInTheDocument();
   expect(within(confirmed).queryByRole('button', { name: 'Remove booking' })).not.toBeInTheDocument();
   const paid = screen.getByRole('article', { name: 'Linen Paid' });
   expect(within(paid).getByText('Cash payment received')).toBeInTheDocument();
-  expect(within(paid).queryByRole('button', { name: 'Arrange cash collection' })).not.toBeInTheDocument();
+  expect(within(paid).queryByRole('button', { name: 'Checkout' })).not.toBeInTheDocument();
   const pending = screen.getByRole('article', { name: 'Linen Pending' });
   expect(within(pending).getByRole('button', { name: 'Edit booking' })).toBeInTheDocument();
   expect(within(pending).getByRole('button', { name: 'Remove booking' })).toBeInTheDocument();
 });
 
-test('cash collection retains the selected booking and opens checkout', async () => {
-  show(); fireEvent.click(await screen.findByRole('button', { name: 'Arrange cash collection' }));
+test('rental checkout retains the selected booking and opens checkout', async () => {
+  show(); fireEvent.click(await screen.findByRole('button', { name: 'Checkout' }));
   expect(JSON.parse(sessionStorage.getItem('directPurchase'))).toEqual({ type: 'booking', id: booking._id, bookingId: booking._id, quantity: 1 });
   expect(screen.getByLabelText('Current route')).toHaveTextContent('/paymentManagement');
 });

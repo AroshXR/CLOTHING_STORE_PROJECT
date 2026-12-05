@@ -1,3 +1,4 @@
+const logger = require('../utils/logger').child({ component: 'socket' });
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
@@ -25,13 +26,17 @@ function initSocket(server) {
       if (!user || !isAdmin(user)) throw new Error('Administrator access required');
       socket.data.userId = String(user._id);
       next();
-    } catch (_) { next(new Error('Administrator authentication required')); }
+    } catch (error) {
+      logger.warn('Socket authentication failed', { error, socketId: socket.id });
+      next(new Error('Administrator authentication required'));
+    }
   });
 
   ioInstance.on('connection', (socket) => {
-    console.log(`🔌 Socket connected: ${socket.id}`);
-    socket.on('disconnect', () => {
-      console.log(`🔌 Socket disconnected: ${socket.id}`);
+    logger.info('Socket connected', { socketId: socket.id, userId: socket.data.userId });
+    socket.on('error', error => logger.error('Socket error', { error, socketId: socket.id }));
+    socket.on('disconnect', reason => {
+      logger.info('Socket disconnected', { socketId: socket.id, reason });
     });
   });
 

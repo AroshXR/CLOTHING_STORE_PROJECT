@@ -20,7 +20,7 @@ const order = { _id: orderId, OrderID: 'ORD-123', PaymentID: paymentId, CreatedA
   itemSnapshot: { kind: 'custom', name: 'Weekend hoodie', quantity: 2, unitPrice: 30, totalPrice: 60, color: '#112233', size: 'L', design } };
 const payment = { status: 'pending', deliveryDetails: { firstName: 'Test', lastName: 'Customer', email: 'customer@example.test', phone: '0771234567', address: '12 Test Street', city: 'Colombo', state: 'Western', zipCode: '00100', country: 'Sri Lanka' },
   shippingDetails: { method: 'express', cost: 5 }, paymentDetails: { method: 'cash_on_delivery' },
-  orderDetails: { subtotal: 90, tax: 7.2, giftWrap: true, giftWrapFee: 5, total: 107.2, cartItems: [order.itemSnapshot, { kind: 'product', name: 'Another shirt' }] } };
+  currency: 'LKR', orderDetails: { subtotal: 90, tax: 7.2, giftWrap: true, giftWrapFee: 5, total: 107.2, cartItems: [order.itemSnapshot, { kind: 'product', name: 'Another shirt' }] } };
 
 const show = () => render(<MemoryRouter initialEntries={['/orders/' + orderId]}><Routes><Route path="/orders/:id" element={<OrderDetails />} /></Routes></MemoryRouter>);
 beforeEach(() => {
@@ -38,8 +38,9 @@ test('opens the purchased design snapshot in 3D and shows item, delivery and che
   expect(screen.getByText('Mountain graphic · Back')).toBeInTheDocument();
   expect(screen.getByText('“Made for the weekend” · Front')).toBeInTheDocument();
   expect(screen.getByText('In progress')).toBeInTheDocument();
-  expect(screen.getByText('$60.00')).toBeInTheDocument();
-  expect(screen.getByText('$107.20')).toBeInTheDocument();
+  expect(screen.getByText('LKR 60.00')).toBeInTheDocument();
+  expect(screen.getByText('LKR 107.20')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Track delivery or collection' })).toHaveAttribute('href', '/orders/' + orderId + '/tracking');
   expect(screen.getByText('This total includes all items in the same checkout.')).toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Delivery details' })).toHaveTextContent('12 Test Street');
   expect(screen.getByText('Cash on delivery')).toBeInTheDocument();

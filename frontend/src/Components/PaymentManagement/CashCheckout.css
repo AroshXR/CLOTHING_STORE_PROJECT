@@ -96,3 +96,13 @@
 @media(max-width:850px){.cash-layout{grid-template-columns:1fr;gap:24px}.ui-app .ui-page .cash-checkout .cash-summary{position:static}.cash-steps{gap:12px}.cash-steps small{display:none}.cash-heading{align-items:flex-start;flex-direction:column;gap:18px}}
 @media(max-width:600px){.cash-heading{padding-top:35px;padding-bottom:35px}.ui-app .ui-page .cash-heading h1{font-size:clamp(28px,8.5vw,50px)}.cash-body,.cash-complete{padding:26px 20px 60px}.cash-steps{gap:10px;padding-bottom:22px;margin-bottom:24px}.cash-steps li{align-items:flex-start;flex-direction:column;gap:9px;font-size:10px}.cash-step-number{width:32px;height:32px;font-size:10px}.ui-app .ui-page .cash-checkout .cash-card{padding:22px 18px}.cash-fields,.cash-review{grid-template-columns:1fr}.cash-field-wide{grid-column:auto}.cash-fields{gap:0}.ui-app .ui-page .cash-checkout :where(input:not([type=checkbox]),select){font-size:16px}.ui-app .ui-page .cash-checkout h2{font-size:24px}.cash-success{padding:28px 22px}.cash-confirmed-orders li{flex-direction:column;gap:6px}.cash-success-actions{align-items:stretch;flex-direction:column}.cash-success-actions .cash-back-link{align-self:flex-start}.cash-actions{gap:12px}.ui-app .ui-page .cash-checkout .cash-button{padding:13px 17px;gap:18px}}
 }
+.cash-payment-options { border: 0; margin: 0; padding: 0; }
+.cash-payment-options legend { font-weight: 600; margin-bottom: 12px; }
+.cash-payment-options .cash-method { cursor: pointer; gap: 12px; }
+.cash-payment-options .cash-method input { width: auto; margin: 0; accent-color: var(--ed-ink, #111); }
+.cash-payment-options .cash-method span { display: grid; gap: 6px; }
+.cash-payment-options .cash-method small { font-size: 13px; color: var(--ed-muted, #666); }
+.cash-payment-options .cash-method:has(input:checked) { border-color: var(--ed-ink, #111); }
+.cash-payment-options .cash-method:has(input:disabled) { opacity: .55; cursor: default; }
+.ui-app .ui-page .cash-checkout .cash-payment-options .cash-method { display:flex; align-items:flex-start; gap:12px; }
+.ui-app .ui-page .cash-checkout .cash-payment-options input[type=radio] { display:inline-block; flex:0 0 18px; width:18px; height:18px; min-height:18px; padding:0; margin:2px 0 0; accent-color:var(--checkout-ink,#111); }

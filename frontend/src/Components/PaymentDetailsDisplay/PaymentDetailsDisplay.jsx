@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { apiUrl } from '../../config/api';
+import { formatMoney as currency } from '../../utils/money';
 
 
 import './PaymentDetailsDisplay.css';
 
-const statusLabel = status => ({ pending: 'Cash due', processing: 'Collection in progress', completed: 'Cash received', cancelled: 'Cancelled' }[status] || status);
-const methodLabel = method => ({ cash_on_delivery: 'Cash on delivery', cash_on_collection: 'Cash on collection' }[method] || 'Legacy payment');
-const currency = value => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value || 0);
+const statusLabel = status => ({ pending: 'Pending', processing: 'In progress', completed: 'Paid', cancelled: 'Cancelled', failed: 'Failed' }[status] || status);
+const methodLabel = method => ({ cash_on_delivery: 'Cash on delivery', cash_on_collection: 'Cash on collection', payhere: 'PayHere sandbox' }[method] || 'Legacy payment');
 const date = value => new Date(value).toLocaleString();
 export default function PaymentDetailsDisplay() {
   const [payments, setPayments] = useState([]), [statistics, setStatistics] = useState(null);
@@ -46,19 +46,19 @@ export default function PaymentDetailsDisplay() {
     } catch (err) { setError(err.response?.data?.message || 'Unable to update payment.'); }
     finally { setBusy(false); }
   }
-  const canUpdate = payment => ['pending', 'processing'].includes(payment.status);
+  const canUpdate = payment => payment.paymentDetails.method !== 'payhere' && ['pending', 'processing'].includes(payment.status);
   const actions = payment => canUpdate(payment) && <>
     {payment.status === 'pending' && <button disabled={busy} onClick={() => update(payment, 'processing')}>Start collection</button>}
     <button disabled={busy} onClick={() => update(payment, 'completed')}>Record cash received</button>
     <button className="btn-delete" disabled={busy} onClick={() => update(payment, 'cancelled')}>Cancel order</button>
   </>;
   return <div>
-    <header className="payment-header"><h1>Cash Payment Management</h1>
-      <p>Track cash due, record received payments, and manage unpaid orders.</p></header>
+    <header className="payment-header"><h1>Payment Management</h1>
+      <p>Track cash and PayHere sandbox payments, review receipts, and manage unpaid cash orders.</p></header>
     <section className="payment-details-container">
       {statistics && <div className="statistics-cards">
         <div className="stat-card"><h3>Total orders</h3><p className="stat-number">{statistics.totalPayments}</p></div>
-        <div className="stat-card"><h3>Settled cash orders</h3><p className="stat-number">{currency(statistics.totalRevenue)}</p></div>
+        <div className="stat-card"><h3>Settled orders</h3><p className="stat-number">{currency(statistics.totalRevenue)}</p></div>
         <div className="stat-card"><h3>Average settled order</h3><p className="stat-number">{currency(statistics.averageOrderValue)}</p></div>
         <div className="stat-card"><h3>Status distribution</h3>{Object.entries(statistics.statusDistribution || {}).map(([key, count]) =>
           <p key={key}>{statusLabel(key)}: {count}</p>)}</div>
@@ -78,8 +78,8 @@ export default function PaymentDetailsDisplay() {
         <thead><tr><th>Order</th><th>Customer</th><th>Total due</th><th>Method</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
         <tbody>{payments.map(payment => <tr key={payment._id}>
           <td>{payment._id.slice(-8)}</td><td>{payment.deliveryDetails.firstName} {payment.deliveryDetails.lastName}<br />{payment.deliveryDetails.email}</td>
-          <td>{currency(payment.orderDetails.total)}</td><td>{methodLabel(payment.paymentDetails.method)}</td>
-          <td><span className={'status-badge status-' + payment.status}>{statusLabel(payment.status)}</span></td>
+          <td>{currency(payment.orderDetails.total, payment.currency)}</td><td>{methodLabel(payment.paymentDetails.method)}</td>
+          <td><span className={'status-badge status-' + payment.status}>{payment.payhere?.needsReview ? 'Review required' : statusLabel(payment.status)}</span></td>
           <td>{date(payment.createdAt)}</td><td className="actions"><button className="btn-view" onClick={() => setSelected(payment)}>View</button>{actions(payment)}</td>
         </tr>)}</tbody>
       </table></div>{payments.length === 0 && <p className="no-data">No payment records found.</p>}</div>}
@@ -105,6 +105,8 @@ export default function PaymentDetailsDisplay() {
               <p><strong>Total: {currency(selected.orderDetails.total)}</strong></p>
             </div>
             <div className="details-section"><h3>Payment</h3><p>{methodLabel(selected.paymentDetails.method)} · {statusLabel(selected.status)}</p>
+              {selected.payhere && <><p>Gateway status: {selected.payhere.state}<br />Provider reference: {selected.payhere.paymentId || 'Not received yet'}</p>
+                {selected.payhere.needsReview && <p role="alert">This payment needs manual reconciliation. Check the PayHere merchant portal and payment logs before fulfilling the order.</p>}</>}
               <p>Created: {date(selected.createdAt)}<br />Updated: {date(selected.updatedAt)}</p>
             </div>
             {error && <p role="alert" className="error-message">{error}</p>}

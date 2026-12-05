@@ -4,6 +4,8 @@ const HttpError = require('../utils/HttpError');
 const pricing = require('./pricingService');
 const { taxRate } = require('../config/commerce');
 const { normalizeStatus } = require('../config/production');
+const payhere = require('../utils/payhere');
+const logger = require('../utils/logger').child({ component: 'payments' });
 const defaults = {
   Design: require('../models/ClothCustomizerModel'), Product: require('../models/ClothingItemModel'),
   Booking: require('../models/Booking'), Outfit: require('../models/Outfit'),
@@ -30,11 +32,11 @@ function normalizeItems(input) {
     return result;
   });
 }
-function deliveryDetails(input = {}, collection = false) {
+function deliveryDetails(input = {}, collection = false, online = false) {
   const limits = { firstName: 50, lastName: 50, email: 254, phone: 25, address: 200, city: 50, state: 50, zipCode: 10, country: 50 };
   const result = {};
   for (const [key, limit] of Object.entries(limits)) {
-    if (collection && ['address', 'city', 'state', 'zipCode', 'country'].includes(key) && !input[key]) continue;
+    if (collection && (online ? ['state', 'zipCode'] : ['address', 'city', 'state', 'zipCode', 'country']).includes(key) && !input[key]) continue;
     if (typeof input[key] !== 'string' || !input[key].trim() || input[key].trim().length > limit) throw new HttpError(400, 'A valid ' + key + ' is required');
     result[key] = input[key].trim();
   }
@@ -125,7 +127,7 @@ function createCheckoutService({ models = defaults, transaction = runTransaction
           rentalPeriod: { reservationDate: booking.reservationDate, returnDate: booking.returnDate } });
       }
     }
-    return { items: snapshots, ...pricing.totals(snapshots, request.shippingMethod, request.giftWrap ?? false) };
+    return { items: snapshots, ...pricing.totals(snapshots, request.shippingMethod, request.giftWrap ?? false), currency: process.env.STORE_CURRENCY || 'USD' };
   }
   async function existingCheckout(userId, key, fingerprint) {
     const payment = await models.Payment.findOne({ userId, checkoutKey: key }).select('+requestFingerprint');
@@ -134,20 +136,24 @@ function createCheckoutService({ models = defaults, transaction = runTransaction
     const orders = await models.Order.find({ PaymentID: String(payment._id), AdminID: userId });
     return { paymentId: payment._id, status: payment.status, total: payment.orderDetails.total,
       orders: orders.map(order => ({ orderId: order.OrderID, _id: order._id, itemName: order.itemSnapshot?.name, quantity: order.quantity, price: order.Price })),
-      totalOrders: orders.length, replayed: true };
+      totalOrders: orders.length, replayed: true, paymentMethod: payment.paymentDetails.method,
+      currency: payment.currency || process.env.STORE_CURRENCY || 'USD', payhereState: payment.payhere?.state, expiresAt: payment.payhere?.expiresAt };
   }
   async function checkout(userId, request, key) {
     if (typeof key !== 'string' || !/^[\w-]{16,128}$/.test(key)) throw new HttpError(400, 'A valid Idempotency-Key header is required');
     const items = normalizeItems(request.items);
+    const online = request.paymentMethod === 'payhere';
+    const gateway = online ? payhere.getConfig() : null;
     const shippingMethod = items.every(item => item.kind === 'booking') ? 'collection' : request.shippingMethod || 'standard';
     if (typeof request.expectedTotal !== 'number' || !Number.isFinite(request.expectedTotal)) throw new HttpError(400, 'Review the checkout quote before placing your order');
     const normalized = {
-      items, deliveryDetails: deliveryDetails(request.deliveryDetails, shippingMethod === 'collection'),
+      items, deliveryDetails: deliveryDetails(request.deliveryDetails, shippingMethod === 'collection', online),
       shippingMethod, giftWrap: request.giftWrap ?? false, expectedTotal: request.expectedTotal,
       giftMessage: String(request.giftMessage || '').trim().slice(0, 500)
     };
-    if (request.paymentDetails?.cardDetails || (request.paymentMethod && !['cash_on_delivery', 'cash_on_collection'].includes(request.paymentMethod))) {
-      throw new HttpError(400, 'Only cash on delivery or collection is available');
+    if (online) Object.assign(normalized, { paymentMethod: 'payhere', currency: gateway.currency });
+    if (request.paymentDetails?.cardDetails || (request.paymentMethod && !['cash_on_delivery', 'cash_on_collection', 'payhere'].includes(request.paymentMethod))) {
+      throw new HttpError(400, 'Choose cash on delivery, collection, or PayHere');
     }
     const fingerprint = createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
     const replay = await existingCheckout(userId, key, fingerprint);
@@ -156,14 +162,18 @@ function createCheckoutService({ models = defaults, transaction = runTransaction
       return await transaction(async session => {
         const calculated = await quote(userId, normalized, session);
         if (pricing.money(normalized.expectedTotal) !== calculated.total) throw new HttpError(409, 'Prices have changed. Please review the updated total before placing your order.');
+        if (online) payhere.formatAmount(calculated.total);
+        const method = online ? 'payhere' : calculated.shippingMethod === 'collection' ? 'cash_on_collection' : 'cash_on_delivery';
+        const expiresAt = online ? new Date(Date.now() + gateway.reservationMinutes * 60000) : undefined;
         const [payment] = await models.Payment.create([{
           userId, checkoutKey: key, requestFingerprint: fingerprint, deliveryDetails: normalized.deliveryDetails,
           shippingDetails: { method: calculated.shippingMethod, cost: calculated.shipping },
-          paymentDetails: { method: calculated.shippingMethod === 'collection' ? 'cash_on_collection' : 'cash_on_delivery' },
+          paymentDetails: { method },
           orderDetails: { subtotal: calculated.subtotal, tax: calculated.tax, giftWrap: calculated.giftWrap,
             giftWrapFee: calculated.giftWrapFee, total: calculated.total, cartItems: calculated.items },
           giftMessage: normalized.giftMessage, status: 'pending',
-          ...(/^[A-Z]{3}$/.test(process.env.STORE_CURRENCY || '') ? { currency: process.env.STORE_CURRENCY } : {})
+          ...(online ? { currency: gateway.currency, payhere: { orderId: 'PH-' + randomUUID(), sandbox: true, state: 'pending', expiresAt } }
+            : /^[A-Z]{3}$/.test(process.env.STORE_CURRENCY || '') ? { currency: process.env.STORE_CURRENCY } : {})
         }], { session });
         const orderDocs = [];
         for (const item of calculated.items) {
@@ -177,7 +187,7 @@ function createCheckoutService({ models = defaults, transaction = runTransaction
             if (reserved.modifiedCount !== 1) throw new HttpError(409, 'Stock changed for ' + item.name + '; please review your cart');
           } else if (item.kind === 'booking') {
             const reserved = await models.Booking.updateOne({ _id: item.sourceId, user: userId, status: 'confirmed', paymentStatus: { $nin: ['pending', 'paid'] } },
-              { $set: { paymentStatus: 'pending', paymentMethod: 'cash_on_collection', paymentId: payment._id, collectionAmount: pricing.money(item.totalPrice + pricing.money(item.totalPrice * taxRate)) } }, { session });
+              { $set: { paymentStatus: 'pending', paymentMethod: online ? 'payhere' : 'cash_on_collection', paymentId: payment._id, collectionAmount: pricing.money(item.totalPrice + pricing.money(item.totalPrice * taxRate)) } }, { session });
             if (reserved.modifiedCount !== 1) throw new HttpError(409, 'Booking payment arrangement changed; please refresh');
           } else {
             const reserved = await models.Design.updateOne({ _id: item.sourceId, userId, inCart: { $ne: false } }, { $set: { inCart: false } }, { session });
@@ -214,22 +224,77 @@ function createCheckoutService({ models = defaults, transaction = runTransaction
           orderId: order.OrderID, _id: order._id, itemName: calculated.items[idx].name,
           quantity: calculated.items[idx].quantity, price: calculated.items[idx].totalPrice
         }));
-        return { paymentId: payment._id, status: 'pending', total: calculated.total, orders, totalOrders: orders.length, replayed: false };
+        logger.info('Checkout created', { paymentId: String(payment._id), paymentMethod: method, orderCount: orders.length });
+        return { paymentId: payment._id, status: 'pending', total: calculated.total, orders, totalOrders: orders.length, replayed: false,
+          paymentMethod: method, currency: gateway?.currency || calculated.currency, payhereState: online ? 'pending' : undefined, expiresAt };
       });
     } catch (error) {
       if (error.code === 11000) { const previous = await existingCheckout(userId, key, fingerprint); if (previous) return previous; }
       throw error;
     }
   }
-  async function updatePaymentStatus(id, status, actorId) {
+  async function updatePaymentStatus(id, status, actorId, automated = {}) {
     if (!validId(id) || !['processing', 'completed', 'cancelled'].includes(status)) throw new HttpError(400, 'Invalid payment status');
     return transaction(async session => {
       const payment = await read(models.Payment, id, session);
       if (!payment) throw new HttpError(404, 'Payment not found');
+      const online = payment.paymentDetails.method === 'payhere';
+      if (online && !automated.notification && !automated.expire) throw new HttpError(409, 'PayHere payments are updated by verified payment notifications');
+      if (!online && (automated.notification || automated.expire)) throw new HttpError(409, 'This is not a PayHere payment');
+      let invoiceStatus = status;
+      if (online) {
+        const now = new Date();
+        const gateway = payment.payhere;
+        if (!gateway) throw new HttpError(409, 'PayHere payment metadata is missing');
+        const event = automated.notification;
+        if (event) {
+          if (event.orderId !== gateway.orderId || event.currency !== payment.currency ||
+              payhere.minorUnits(event.amount) !== payhere.minorUnits(payhere.formatAmount(payment.orderDetails.total))) {
+            logger.error('PayHere notification did not match invoice', { paymentId: id, providerPaymentId: event.paymentId });
+            throw new HttpError(400, 'PayHere payment amount, currency, or order does not match');
+          }
+          if (gateway.receipts.some(receipt => receipt.paymentId === event.paymentId && receipt.statusCode === event.statusCode)) return payment;
+          gateway.receipts.push({ paymentId: event.paymentId, statusCode: event.statusCode, receivedAt: now });
+          gateway.lastNotifiedAt = now;
+          const hasSuccessfulReceipt = gateway.receipts.some(receipt => receipt.statusCode === 2 && receipt.paymentId !== event.paymentId);
+          if (event.statusCode === -3) {
+            gateway.state = 'charged_back'; gateway.needsReview = true; payment.status = 'failed';
+            await payment.save({ session });
+            await models.Order.updateMany({ PaymentID: id }, { $set: { paymentStatus: 'failed' } }, { session });
+            logger.error('PayHere chargeback requires review', { paymentId: id, providerPaymentId: event.paymentId });
+            return payment;
+          }
+          if (event.statusCode === 2 && (gateway.reservationReleasedAt || hasSuccessfulReceipt || gateway.needsReview || !['pending', 'processing'].includes(payment.status))) {
+            gateway.paymentId ||= event.paymentId; gateway.state = 'review'; gateway.needsReview = true;
+            payment.paidAt ||= now; payment.status = 'processing';
+            await payment.save({ session });
+            logger.error('PayHere receipt requires manual reconciliation', { paymentId: id, providerPaymentId: event.paymentId });
+            return payment;
+          }
+          if (['paid', 'review', 'charged_back', 'expired', 'cancelled', 'failed'].includes(gateway.state)) {
+            await payment.save({ session }); // Retain the event without downgrading a settled payment.
+            return payment;
+          }
+          if (event.statusCode === 0) { await payment.save({ session }); return payment; }
+          if (event.statusCode === 2) { gateway.state = 'paid'; gateway.paymentId = event.paymentId; }
+          else { gateway.state = event.statusCode === -1 ? 'cancelled' : 'failed'; invoiceStatus = event.statusCode === -1 ? 'cancelled' : 'failed'; }
+        } else {
+          if (gateway.state !== 'pending' || gateway.expiresAt > (automated.now || now)) return payment;
+          gateway.state = 'expired';
+        }
+        if (status === 'cancelled') gateway.reservationReleasedAt = now;
+      }
       if (payment.status === status) return payment;
       if (!['pending', 'processing'].includes(payment.status)) throw new HttpError(409, 'This payment can no longer be changed');
       const orders = await models.Order.find({ PaymentID: id }).session(session);
       if (status === 'cancelled') {
+        if (orders.some(order => order.deliveryId)) await require('./deliveryService').cancelForPayment(payment._id, actorId || payment.userId, session);
+        if (online && orders.some(order => order.paymentStatus === 'completed' || normalizeStatus(order.fulfillmentStatus || 'pending') !== 'pending')) {
+          payment.payhere.state = 'review'; payment.payhere.needsReview = true; payment.payhere.reservationReleasedAt = undefined;
+          payment.status = 'processing'; await payment.save({ session });
+          logger.error('Unpaid PayHere order already fulfilled; reservation requires review', { paymentId: id });
+          return payment;
+        }
         if (orders.some(order => order.paymentStatus === 'completed')) throw new HttpError(409, 'Cash has already been received for part of this order. A received payment cannot be cancelled.');
         const paidBooking = await models.Booking.exists({ paymentId: payment._id, paymentStatus: 'paid' }).session(session);
         if (paidBooking) throw new HttpError(409, 'Cash has already been received for a rental in this order.');
@@ -256,22 +321,44 @@ function createCheckoutService({ models = defaults, transaction = runTransaction
         if (productions.length) {
           await models.History.create(productions.map(production => ({
             customOrderId: production._id, clothCustomizerId: production.sourceDesignId, status: 'cancelled',
-            createdBy: actorId || payment.userId, note: 'Cash payment arrangement cancelled'
+            createdBy: actorId || payment.userId, note: online ? 'PayHere payment ' + payment.payhere.state : 'Cash payment arrangement cancelled'
           })), { session, ordered: true });
         }
       } else if (status === 'completed') {
         await models.Booking.updateMany({ paymentId: payment._id }, { $set: { paymentStatus: 'paid' } }, { session });
       }
-      const paymentChanges = { status, ...(status === 'completed' ? { paidAt: new Date() } : {}) };
+      const paymentChanges = { status: invoiceStatus, ...(status === 'completed' ? { paidAt: new Date() } : {}),
+        ...(online ? { payhere: payment.payhere.toObject() } : {}) };
       await models.Payment.updateOne({ _id: id, status: payment.status }, { $set: paymentChanges, $unset: { 'paymentDetails.cardDetails': 1 } }, { session });
-      const changes = { paymentStatus: status === 'processing' ? 'pending' : status };
-      if (status === 'cancelled') Object.assign(changes, { status: 'cancelled', fulfillmentStatus: 'cancelled' });
+      const changes = { paymentStatus: status === 'processing' ? 'pending' : invoiceStatus };
+      if (status === 'cancelled') Object.assign(changes, { status: invoiceStatus, fulfillmentStatus: 'cancelled' });
       await models.Order.updateMany({ PaymentID: id }, { $set: changes }, { session });
-      payment.status = status;
+      if (online && status === 'cancelled') {
+        for (const order of orders.filter(order => order.itemType === 'custom' && order.DesignID)) {
+          const anotherPurchase = await models.Order.exists({ DesignID: order.DesignID, _id: { $nin: orders.map(item => item._id) },
+            paymentStatus: { $in: ['pending', 'completed'] }, fulfillmentStatus: { $ne: 'cancelled' } }).session(session);
+          if (!anotherPurchase) await models.Design.updateOne({ _id: order.DesignID, userId: payment.userId, inCart: false }, { $set: { inCart: true } }, { session });
+        }
+      }
+      payment.status = invoiceStatus;
       if (paymentChanges.paidAt) payment.paidAt = paymentChanges.paidAt;
+      if (online) logger.info('PayHere invoice updated', { paymentId: id, providerPaymentId: payment.payhere.paymentId, state: payment.payhere.state });
       return payment;
     });
   }
-  return { quote, checkout, updatePaymentStatus };
+  async function processPayHereNotification(body) {
+    const notification = payhere.verifyNotification(body);
+    const payment = await models.Payment.findOne({ 'payhere.orderId': notification.orderId }).select('_id');
+    if (!payment) throw new HttpError(404, 'PayHere order not found');
+    const status = notification.statusCode === 2 ? 'completed' : notification.statusCode === 0 ? 'processing' : 'cancelled';
+    return updatePaymentStatus(String(payment._id), status, undefined, { notification });
+  }
+  async function expirePayHerePayments(now = new Date()) {
+    const payments = await models.Payment.find({ 'paymentDetails.method': 'payhere', 'payhere.state': 'pending', 'payhere.expiresAt': { $lte: now } }).select('_id').limit(100).lean();
+    for (const payment of payments) await updatePaymentStatus(String(payment._id), 'cancelled', undefined, { expire: true, now });
+    if (payments.length) logger.info('Expired PayHere reservations checked', { count: payments.length });
+    return payments.length;
+  }
+  return { quote, checkout, updatePaymentStatus, processPayHereNotification, expirePayHerePayments };
 }
 module.exports = { ...createCheckoutService(), createCheckoutService, normalizeItems, deliveryDetails, runTransaction };

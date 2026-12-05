@@ -45,7 +45,8 @@ export default function NavBar() {
               <nav className="site-workspace__menu" aria-label="Your account">
                 <p>{currentUser?.username || 'Your account'}</p>
                 <Link to="/saved-designs">Saved designs</Link>
-                {admin && <><Link to="/admin-hub">Admin Hub</Link><Link to="/admin/custom-orders">Production orders</Link><Link to="/admin/site-settings">Site settings</Link></>}
+                {admin && <><Link to="/admin-hub">Admin Hub</Link><Link to="/admin/custom-orders">Production orders</Link><Link to="/admin/deliveries">Delivery management</Link><Link to="/admin/site-settings">Site settings</Link></>}
+                {['Customer', 'Applicant', 'Admin'].includes(currentUser?.type) && <Link to="/deliveries">My deliveries</Link>}
                 {(currentUser?.role === 'owner' || admin) && <Link to="/owner">Rental management</Link>}
                 {currentUser?.type === 'Applicant' && <Link to="/applicant-dashboard">My applications</Link>}
                 {['Customer', 'Applicant'].includes(currentUser?.type) && <Link to="/my-bookings">My bookings</Link>}

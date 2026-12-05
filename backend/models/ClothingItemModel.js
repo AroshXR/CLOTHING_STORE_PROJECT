@@ -10,7 +10,7 @@ const clothingItemSchema = new Schema({
 
   // Pricing
   price: { type: Number, required: true, min: 0 },
-  currency: { type: String, default: "USD" },
+  currency: { type: String, default: () => process.env.STORE_CURRENCY || 'USD' },
   compareAtPrice: { type: Number, default: null, min: 0 },
   costPrice: { type: Number, default: null, min: 0 },
   discountPercent: { type: Number, default: 0, min: 0, max: 100 },

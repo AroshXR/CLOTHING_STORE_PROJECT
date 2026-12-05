@@ -251,7 +251,13 @@ test('administrators manage custom production directly while retaining payment s
   assert.equal((await request('PATCH', '/api/custom-orders/' + production._id + '/status', people.customer, { status: 'in_progress' })).status, 403);
   assert.equal((await request('PATCH', '/api/custom-orders/' + production._id + '/status', people.admin, { status: 'delivered' })).status, 409);
   assert.equal((await request('PATCH', '/api/custom-orders/' + production._id + '/status', people.admin, { status: 'assigned' })).status, 400);
-  for (const status of ['in_progress', 'completed', 'delivered']) assert.equal((await request('PATCH', '/api/custom-orders/' + production._id + '/status', people.admin, { status })).status, 200);
+  for (const status of ['in_progress', 'completed']) assert.equal((await request('PATCH', '/api/custom-orders/' + production._id + '/status', people.admin, { status })).status, 200);
+  let shipment = await request('POST', '/deliveries', people.admin, { orderIds: [String(production.salesOrderId)], courier: 'Fixture courier', trackingNumber: 'CUSTOM-123' });
+  assert.equal(shipment.status, 201, JSON.stringify(shipment.data));
+  for (const status of ['ready_for_dispatch', 'dispatched', 'out_for_delivery', 'delivered']) {
+    shipment = await request('PATCH', '/deliveries/' + shipment.data.data._id, people.admin, { version: shipment.data.data.version, status });
+    assert.equal(shipment.status, 200, JSON.stringify(shipment.data));
+  }
   const history = await History.find({ customOrderId: production._id }).sort({ createdAt: 1 });
   assert.deepEqual(history.map(entry => entry.status), ['pending', 'in_progress', 'completed', 'delivered']);
   assert.ok(history.slice(1).every(entry => String(entry.createdBy) === String(people.admin._id)));
@@ -352,7 +358,13 @@ test('product fulfillment progresses independently from cash and blocks late can
   assert.equal((await request('PATCH', endpoint, people.admin, { status: 'in_progress' })).status, 200);
   assert.equal((await request('DELETE', '/payment/' + placed.data.data.paymentId, people.admin)).status, 409);
   assert.equal((await request('PATCH', endpoint, people.admin, { status: 'completed' })).status, 200);
-  assert.equal((await request('PATCH', endpoint, people.admin, { status: 'delivered' })).status, 200);
+  assert.equal((await request('PATCH', endpoint, people.admin, { status: 'delivered' })).status, 409);
+  let shipment = await request('POST', '/deliveries', people.admin, { orderIds: [String(order._id)], courier: 'Fixture courier', trackingNumber: 'PRODUCT-123' });
+  assert.equal(shipment.status, 201);
+  for (const status of ['ready_for_dispatch', 'dispatched', 'out_for_delivery', 'delivered']) {
+    shipment = await request('PATCH', '/deliveries/' + shipment.data.data._id, people.admin, { version: shipment.data.data.version, status });
+    assert.equal(shipment.status, 200);
+  }
   assert.equal((await Order.findById(order._id)).paymentStatus, 'pending');
 });
 

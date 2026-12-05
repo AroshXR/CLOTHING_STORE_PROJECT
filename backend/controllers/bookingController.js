@@ -1,3 +1,4 @@
+const logger = require('../utils/logger').child({ component: 'bookingController' });
 const bookingService = require('../services/bookingService');
 const { isAdmin } = require('../middleware/auth');
 const Booking = require("../models/Booking");
@@ -65,7 +66,7 @@ const checkAvailabilityOfOutfit = async (req, res) => {
 
         res.json({ success: true, availableOutfits });
     } catch (error) {
-        console.log(error.message);
+        logger.error('Operation failed', { error });
         res.json({ success: false, message: error.message });
     }
 };
@@ -84,7 +85,7 @@ const getUserBooking = async (req, res) => {
 
         res.json({ success: true, bookings });
     } catch (error) {
-        console.log(error.message);
+        logger.error('Operation failed', { error });
         res.json({ success: false, message: error.message });
     }
 };
@@ -112,7 +113,7 @@ const getOwnerBooking = async (req, res) => {
 
         res.json({ success: true, bookings });
     } catch (error) {
-        console.log(error.message);
+        logger.error('Operation failed', { error });
         res.json({ success: false, message: error.message });
     }
 };
@@ -143,7 +144,7 @@ const getBookingById = async (req, res) => {
 
         res.json({ success: true, booking });
     } catch (error) {
-        console.log(error.message);
+        logger.error('Operation failed', { error });
         res.json({ success: false, message: error.message });
     }
 };
@@ -214,7 +215,7 @@ const generateBookingReport = async (req, res) => {
         const reportData = await buildBookingReportData(req);
         res.json({ success: true, reportData });
     } catch (error) {
-        console.log(error.message);
+        logger.error('Operation failed', { error });
         res.json({ success: false, message: error.message });
     }
 };
@@ -267,7 +268,7 @@ const sendPayOnReturnConfirmation = async (req, res) => {
             });
         }
     } catch (error) {
-        console.error('Error sending Pay on Return email:', error);
+        logger.error('Error sending Pay on Return email:', error);
         res.json({ success: false, message: error.message });
     }
 };
@@ -442,7 +443,7 @@ const generateBookingReportPDF = async (req, res) => {
         res.send(pdfBuffer);
 
     } catch (error) {
-        console.log(error.message);
+        logger.error('Operation failed', { error });
         res.status(500).json({ success: false, message: error.message });
     }
 };

@@ -34,14 +34,19 @@ exports.getOrderStatistics = async (_req, res) => {
   res.json({ status: 'ok', data: { totalOrders: rows.reduce((n, row) => n + row.count, 0), statusBreakdown: rows } });
 };
 exports.updateFulfillment = async (req, res) => {
+  if (req.body.status === 'delivered') throw new HttpError(409, 'Record dispatch and handover through Delivery Management');
   if (!mongoose.isValidObjectId(req.params.id) || !['in_progress', 'completed', 'delivered'].includes(req.body.status)) throw new HttpError(400, 'Invalid order status');
   const order = await Order.findById(req.params.id);
   if (!order) throw new HttpError(404, 'Order not found');
+  if (order.deliveryId) throw new HttpError(409, 'Manage this order through its delivery tracker');
   if (order.itemType === 'custom') throw new HttpError(409, 'Update custom clothing from the production order');
+  const payment = mongoose.isValidObjectId(order.PaymentID) ? await Payment.findById(order.PaymentID) : null;
+  const online = payment?.paymentDetails.method === 'payhere';
+  if (online && (payment.status !== 'completed' || payment.payhere?.state !== 'paid' || payment.payhere?.needsReview)) throw new HttpError(409, 'Wait for verified PayHere payment before fulfillment');
   const next = { pending: ['in_progress'], in_progress: ['completed'], completed: ['delivered'] };
   if (!(next[order.fulfillmentStatus] || []).includes(req.body.status)) throw new HttpError(409, 'Invalid order status transition');
   const updated = await Order.findOneAndUpdate({
-    _id: order._id, fulfillmentStatus: order.fulfillmentStatus, paymentStatus: { $ne: 'cancelled' }
+    _id: order._id, fulfillmentStatus: order.fulfillmentStatus, paymentStatus: online ? 'completed' : { $ne: 'cancelled' }
   }, { $set: { fulfillmentStatus: req.body.status, status: req.body.status === 'delivered' ? 'completed' : 'processing' } }, { new: true, runValidators: true });
   if (!updated) throw new HttpError(409, 'Order changed; please refresh');
   res.json({ status: 'ok', data: updated });

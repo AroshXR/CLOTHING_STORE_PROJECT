@@ -4,10 +4,15 @@
   "main": "app.js",
   "scripts": {
     "create-admin": "node create-admin.js",
+    "payhere:tunnel": "node scripts/payhere-tunnel.cjs",
+    "payhere:dev": "node scripts/payhere-tunnel.cjs --start-backend",
+    "test:payhere": "node --test test/payhere.test.js",
     "test": "node --test --test-concurrency=1 test/*.test.js",
     "test:analytics": "node --test test/adminAnalytics.test.js",
     "test:priority": "node test/runPriorityWithMemory.cjs",
-    "start": "nodemon app.js"
+    "start": "nodemon app.js",
+    "test:rate-limits": "node --test test/rateLimits.test.js",
+    "test:deliveries": "node test/runPriorityWithMemory.cjs test/deliveries.test.js"
   },
   "author": "",
   "license": "ISC",
@@ -25,7 +30,8 @@
     "node-cron": "^4.6.0",
     "nodemailer": "^10.6.1",
     "puppeteer": "^25.18.1",
-    "socket.io": "^4.8.1"
+    "socket.io": "^4.8.1",
+    "express-rate-limit": "^8.7.5"
   },
   "devDependencies": {
     "mongodb-memory-server": "^11.4.0",

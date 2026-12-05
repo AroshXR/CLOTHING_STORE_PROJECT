@@ -6,7 +6,7 @@
 .ui-app .ui-page .account-heading h1{font-size:clamp(44px,6.5vw,94px);line-height:1;margin:18px 0;overflow-wrap:anywhere}
 .ui-app .ui-page .account-heading p{font-size:12px;color:#66675d;margin:0;max-width:470px}
 .account-heading-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;flex-shrink:0;max-width:360px}
-.account-links{display:flex;gap:32px;border-top:1px solid #b4b3a8;border-bottom:1px solid #aaa99d;padding-top:0;padding-bottom:0}
+.account-links{display:flex;flex-wrap:wrap;column-gap:32px;row-gap:0;border-top:1px solid #b4b3a8;border-bottom:1px solid #aaa99d;padding-top:0;padding-bottom:0}
 .ui-app .ui-page .account-links a{font-size:10px;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;padding:20px 0 17px;border-bottom:3px solid transparent;color:#65655a}
 .ui-app .ui-page .account-links a[aria-current=page]{border-color:#1b1c17;color:#1b1c17;font-weight:700}
 .account-body{background:#d2d1c9;padding-top:32px;padding-bottom:64px;min-height:400px}

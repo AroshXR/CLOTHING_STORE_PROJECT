@@ -60,7 +60,8 @@ const orderSchema = new Schema({
     CustomOrderID: { type: Schema.Types.ObjectId, ref: 'CustomOrder' },
     itemSnapshot: { type: require('./schemas/OrderItemSnapshot'), immutable: true },
     paymentStatus: { type: String, enum: ['pending', 'completed', 'cancelled', 'failed'], default: 'pending' },
-    fulfillmentStatus: { type: String, enum: statuses, default: 'pending' }
+    fulfillmentStatus: { type: String, enum: statuses, default: 'pending' },
+    deliveryId: { type: Schema.Types.ObjectId, ref: 'Delivery', index: true }
 });
 
 orderSchema.index({ CreatedAt: -1 });

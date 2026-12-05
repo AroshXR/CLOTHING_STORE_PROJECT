@@ -12,7 +12,7 @@ const bookingSchema = new mongoose.Schema({
     price: {type: Number, required: true, min: 0},
     paymentStatus: { type: String, enum: ['unpaid', 'pending', 'paid'], default: 'unpaid' },
     paymentId: { type: ObjectId, ref: 'PaymentDetails' },
-    paymentMethod: { type: String, enum: ['cash_on_collection'] },
+    paymentMethod: { type: String, enum: ['cash_on_collection', 'payhere'] },
     collectionAmount: { type: Number, min: 0 },
     phone: {type: String, required: true},
     email: {type: String, required: true},

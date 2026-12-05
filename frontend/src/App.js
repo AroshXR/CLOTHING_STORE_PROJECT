@@ -24,6 +24,9 @@ const AdminPanel = lazy(() => import('./Components/AdminPanel/AdminPanel'));
 const Contact = lazy(() => import('./Components/Editorial/Contact'));
 const OrderManagement = lazy(() => import('./Components/OrderManagement/OrderManagement'));
 const OrderDetails = lazy(() => import('./pages/OrderDetails'));
+const Deliveries = lazy(() => import('./pages/Deliveries'));
+const DeliveryDetail = lazy(() => import('./pages/DeliveryDetail'));
+const DeliveryManagement = lazy(() => import('./pages/admin/DeliveryManagement'));
 const PaymentManagement = lazy(() => import('./Components/PaymentManagement/PaymentManagement'));
 const PaymentDetailsDisplay = lazy(() => import('./Components/PaymentDetailsDisplay/PaymentDetailsDisplay'));
 const SupplierManagement = lazy(() => import('./Components/Supplier-management/SupplierManagement'));
@@ -128,6 +131,11 @@ function App() {
           )}
         />
         <Route path="/orders/:id" element={<ProtectedRoute allowedUserTypes={["Customer", "Applicant", "Admin"]}><OrderDetails /></ProtectedRoute>} />
+        <Route path="/orders/:id/tracking" element={<ProtectedRoute allowedUserTypes={["Customer", "Applicant", "Admin"]}><DeliveryDetail orderTracking /></ProtectedRoute>} />
+        <Route path="/deliveries" element={<ProtectedRoute allowedUserTypes={["Customer", "Applicant", "Admin"]}><Deliveries /></ProtectedRoute>} />
+        <Route path="/deliveries/:id" element={<ProtectedRoute allowedUserTypes={["Customer", "Applicant", "Admin"]}><DeliveryDetail /></ProtectedRoute>} />
+        <Route path="/admin/deliveries" element={<ProtectedRoute allowedUserTypes="Admin"><DeliveryManagement /></ProtectedRoute>} />
+        <Route path="/admin/deliveries/:id" element={<ProtectedRoute allowedUserTypes="Admin"><DeliveryDetail admin /></ProtectedRoute>} />
         <Route
           path="/paymentDetails"
           element={(

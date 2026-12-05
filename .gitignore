@@ -20,3 +20,10 @@ backend/private-uploads/
 backend/uploads/
 .env.local
 backend/.env.local
+
+# Backend diagnostic logs and rotated archives
+backend/logs/
+backend/.tools/
+backend/.local-runtime/
+*.log
+*.log.*

@@ -1,3 +1,4 @@
+const logger = require('../utils/logger').child({ component: 'reminderScheduler' });
 const cron = require('node-cron');
 const Booking = require('../models/Booking');
 const { sendReturnReminderEmail } = require('./emailService');
@@ -9,7 +10,7 @@ const sentReminders = new Map();
 // Function to check and send return reminders
 const checkReturnReminders = async () => {
   try {
-    console.log('Checking for bookings that need return reminders...');
+    logger.info('Checking for bookings that need return reminders...');
     
     const today = new Date();
     const todayKey = today.toISOString().slice(0, 10);
@@ -29,7 +30,7 @@ const checkReturnReminders = async () => {
       status: 'confirmed'      //Only confirmed bookings get reminders
     }).populate('user', 'username').populate('outfit', 'brand model category').lean();
     
-    console.log(`Found ${upcomingReturns.length} bookings with upcoming return dates`);
+    logger.info(`Found ${upcomingReturns.length} bookings with upcoming return dates`);
 
     const pendingReminders = upcomingReturns
       .map(booking => ({
@@ -45,13 +46,12 @@ const checkReturnReminders = async () => {
       );
       results.forEach((entry, idx) => {
         const { booking, reminderKey } = pendingReminders[idx];
-        const shortId = booking._id.toString().slice(-6);
         if (entry.status === 'fulfilled' && entry.value?.success) {
           sentReminders.set(reminderKey, Date.now());
-          console.log(`Return reminder sent for booking #${shortId} to ${booking.email}`);
+          logger.info('Return reminder sent', { bookingId: String(booking._id) });
         } else {
-          const reason = entry.status === 'rejected' ? entry.reason?.message : entry.value?.error;
-          console.error(`Failed to send reminder for booking #${shortId}:`, reason);
+          const reason = entry.status === 'rejected' ? entry.reason : entry.value?.error;
+          logger.error('Return reminder failed', { bookingId: String(booking._id), error: reason });
         }
       });
     }
@@ -65,7 +65,7 @@ const checkReturnReminders = async () => {
     }
     
   } catch (error) {
-    console.error('Error in checkReturnReminders:', error.message);
+    logger.error('Error in checkReturnReminders:', error);
   }
 };
 
@@ -87,19 +87,19 @@ const sendManualReminder = async (bookingId) => {
     const result = await sendReturnReminderEmail(booking, booking.email);
     
     if (result.success) {
-      console.log(`Manual reminder sent for booking #${booking._id.toString().slice(-6)}`);
+      logger.info('Manual reminder sent', { bookingId: String(booking._id) });
     }
     
     return result;
   } catch (error) {
-    console.error(`Error sending manual reminder:`, error.message);
+    logger.error('Manual reminder failed', { bookingId: String(bookingId), error });
     return { success: false, error: error.message };
   }
 };
 
-// Schedule the reminder check to run twice daily (9 AM and 6 PM)
+// Schedule the reminder check to run twice daily (9 AM and 5:15 PM)
 const startReminderScheduler = () => {
-  console.log('Starting return reminder scheduler...');
+  logger.info('Starting return reminder scheduler...');
   
   // Run at 9:00 AM every day
   cron.schedule('0 9 * * *', () => {
@@ -110,18 +110,18 @@ const startReminderScheduler = () => {
   
   // Run at 5:15 PM every day
   cron.schedule('15 17 * * *', () => {
-    console.log('Running scheduled return reminder check (5:15 PM)...');
+    logger.info('Running scheduled return reminder check (5:15 PM)...');
     checkReturnReminders();
   }, {
     timezone: "Asia/Colombo" // Adjust timezone as needed
   });
   
-  console.log('Return reminder scheduler started successfully');
-  console.log('Reminders will be sent at 9:00 AM and 5:15 PM daily');
+  logger.info('Return reminder scheduler started successfully');
+  logger.info('Reminders will be sent at 9:00 AM and 5:15 PM daily');
   
   // Run initial check after 30 seconds
   setTimeout(() => {
-    console.log('Running initial return reminder check...');
+    logger.info('Running initial return reminder check...');
     checkReturnReminders();
   }, 30000);
 };
@@ -129,7 +129,7 @@ const startReminderScheduler = () => {
 // Stop the scheduler (useful for testing)
 const stopReminderScheduler = () => {
   cron.getTasks().forEach(task => task.stop());
-  console.log('Return reminder scheduler stopped');
+  logger.info('Return reminder scheduler stopped');
 };
 
 module.exports = {
