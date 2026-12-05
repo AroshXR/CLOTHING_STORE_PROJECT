@@ -31,12 +31,16 @@ test('shorts have a shared rounded upper seat, two separate lower legs and open 
       const position = mesh.geometry.attributes.position;
       return Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i));
     });
-    const upperCenter = points.filter(p => p.y > .48 && Math.abs(p.x) < .015);
+    // Inspect the upper seat and lowest hem relative to the garment's size;
+    // the relaxed shorts model is shorter than the original mesh.
+    const box = new THREE.Box3().setFromPoints(points);
+    const size = box.getSize(new THREE.Vector3());
+    const upperCenter = points.filter(p => p.y > box.max.y - size.y * .2 && Math.abs(p.x) < size.x * .016);
     expect(upperCenter.length).toBeGreaterThan(5);
     expect(Math.min(...upperCenter.map(p => p.z))).toBeGreaterThan(.14);
-    const hem = points.filter(p => p.y < -.44);
-    expect(hem.some(p => p.x < -.07)).toBe(true); expect(hem.some(p => p.x > .07)).toBe(true);
-    expect(hem.some(p => Math.abs(p.x) < .06)).toBe(false);
+    const hem = points.filter(p => p.y < box.min.y + size.y * .06);
+    expect(hem.some(p => p.x < -size.x * .075)).toBe(true); expect(hem.some(p => p.x > size.x * .075)).toBe(true);
+    expect(hem.some(p => Math.abs(p.x) < size.x * .03)).toBe(false);
     expect(meshes.filter(mesh => mesh.material === 'lining').length).toBeGreaterThanOrEqual(4);
   } finally { dispose(meshes); }
 });

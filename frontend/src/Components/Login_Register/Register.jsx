@@ -1,11 +1,9 @@
 import { API_BASE_URL as API_ORIGIN } from '../../config/api';
-import MediaImage from '../MediaImage';
 ﻿import React, { useState } from 'react';
-import './LoginPage.css';
-import regImage from '../images/register-img.jpg';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import PasswordField from './PasswordField';
+import AuthPage from './AuthPage';
 
 const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 
@@ -48,7 +46,6 @@ function RegisterPage() {
             });
             return response.data;
         } catch (error) {
-            console.error('Registration request failed:', error);
             if (error.response?.data?.message) {
                 throw new Error(error.response.data.message);
             } else if (error.response?.status === 400) {
@@ -63,15 +60,6 @@ function RegisterPage() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-
-        console.log('Registration attempt:', {
-            username: user.username,
-            email: user.email,
-            address: user.address,
-            type: user.type,
-            passwordLength: user.password.length,
-            passwordsMatch
-        });
 
         if (!passwordRegex.test(user.password)) {
             setError(
@@ -94,9 +82,7 @@ function RegisterPage() {
         setError('');
 
         try {
-            console.log('Sending registration request...');
             const result = await sendRequest();
-            console.log('Registration response:', result);
 
             if (result.status === 'ok') {
                 alert('Registration successful! Please login with your new account.');
@@ -105,7 +91,6 @@ function RegisterPage() {
                 setError(result.message || 'Registration failed');
             }
         } catch (error) {
-            console.error('Registration error:', error);
             setError(error.message);
         } finally {
             setIsSubmitting(false);
@@ -114,17 +99,7 @@ function RegisterPage() {
 
     return (
 
-        <div className="w-full flex flex-col">   {/* container  */}
-            
-            <div className="loginPage-container">
-                <div className="login-header">
-                    <h1>Create an Account</h1>
-                    <p>Please fill in the details to register</p>
-                    <MediaImage className='loginImage' src={regImage} alt="Register Illustration" />
-                </div>
-
-                <div className="login-container">
-                    <h2>Register</h2>
+        <AuthPage title="Create an Account" description="Please fill in the details to register" formTitle="Register">
 
 
                     <form onSubmit={handleSubmit}>
@@ -160,10 +135,7 @@ function RegisterPage() {
                             Already have an account? <Link to="/login" state={location.state}>Login here</Link>
                         </small>
                     </form>
-                </div>
-            </div>
-            
-        </div>
+        </AuthPage>
 
 
     );

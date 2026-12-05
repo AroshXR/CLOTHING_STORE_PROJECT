@@ -1,248 +1,33 @@
-@layer app-components {
-  .ui-page .login-container .auth-password-control{position:relative;width:100%}
-  .ui-page .login-container .auth-password-control input{display:block;width:100%;padding-inline-end:54px}
-  .ui-page .login-container .auth-password-control button.auth-password-toggle{position:absolute;inset-inline-end:1px;top:1px;bottom:1px;display:inline-flex;align-items:center;justify-content:center;width:44px;min-width:44px;min-height:0;padding:0;border:0;background:transparent;color:var(--ui-muted,#647084);border-radius:4px;box-shadow:none;transform:none}
-  .ui-page .login-container .auth-password-control button.auth-password-toggle:hover{background:transparent;color:var(--ui-text,#182231);transform:none}
-  .ui-page .login-container .auth-password-control button.auth-password-toggle:focus-visible{outline:2px solid var(--brand-accent,#182231);outline-offset:-4px}
-  .ui-page .login-container .auth-password-group small.auth-password-error{display:block;padding:0;margin:0;border:0;border-radius:0;background:transparent;color:var(--auth-password-error,#b4233a);font-size:13px;line-height:1.5;text-align:start}
-  .ui-app[data-appearance="monochrome"] .auth-password-group{--auth-password-error:#f0b1ba}
-}
-
-@layer app-legacy {
-/* Form Container */
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .login-container {
-  flex: 1;
-  max-width: 400px;
-  min-width: 280px;
-  padding: 40px;
-  background: linear-gradient(135deg, #ffffff, #f2f2f2); /* Light gray gradient */
-  border-radius: 15px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-  color: #000000; /* Black text */
-}
-
-/* Heading style */
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .login-container h2 {
-  text-align: center;
-  margin-bottom: 25px;
-  font-size: 28px;
-  color: #000000; /* Black text */
-  text-shadow: 0 0 6px rgba(0, 0, 0, 0.2);
-}
-
-/* Form input group */
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .form-group {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 20px;
-}
-
-/* Labels */
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .form-group label {
-  margin-bottom: 8px;
-  font-weight: 600;
-  color: #000000;
-}
-
-/* Inputs */
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .form-group input {
-  padding: 12px 14px;
-  border-radius: 8px;
-  border: 1px solid #ccc;
-  font-size: 16px;
-  outline: none;
-  background: #ffffff;
-  color: #000000;
-  transition: box-shadow 0.3s ease, border-color 0.3s ease;
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .form-group input:focus {
-  border-color: #000000;
-  box-shadow: 0 0 6px rgba(0, 0, 0, 0.4);
-}
-
-/* Submit button */
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) button[type="submit"] {
-  width: 100%;
-  padding: 14px;
-  background: linear-gradient(to right, #000000, #444444);
-  border: none;
-  border-radius: 8px;
-  color: white;
-  font-weight: bold;
-  font-size: 16px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) button[type="submit"]:hover {
-  background: #666666;
-  transform: scale(1.03);
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .loginPage-container {
-  background: linear-gradient(135deg, #f5f5f5, #e6e6e6); /* Soft gray background */
-  min-height: 100vh;
-  display: flex;
-  justify-content: center;   
-  align-items: center;       
-  gap: 60px;                 
-  padding: 40px;
-  flex-wrap: wrap;           
-  color: #000000; /* Black text */
-}
-
-/* Login Header */
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .login-header {
-  text-align: center;
-  padding: 40px 20px;
-  width: 500px;
-  background: linear-gradient(135deg, #ffffff, #f0f0f0);
-  border-radius: 25px;
-  color: #000000;
-  font-size: 2.5rem;
-  text-shadow: 0 0 6px rgba(0, 0, 0, 0.2);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-  animation: floatHeader 6s ease-in-out infinite;
-  transition: transform 0.3s ease;
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .login-header h1 {
-  margin-bottom: 10px;
-  font-size: 36px;
-  color: #000000;
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .login-header p {
-  font-size: 16px;
-  margin-bottom: 20px;
-  color: #252525;
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .loginImage {
-  width: 180px;
-  margin-top: 20px;
-  border-radius: 16px;
-  transition: transform 0.4s ease, box-shadow 0.4s ease;
-}
-
-/* Animations */
-@keyframes floatHeader {
-  0% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
-  100% { transform: translateY(0); }
-}
-
-/* Register link */
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .register-link {
-  display: block;
-  margin-top: 18px;
-  text-align: center;
-  font-size: 14px;
-  color: #444444;
-  font-weight: 500;
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .register-link a {
-  color: #000000;
-  text-decoration: none;
-  font-weight: bold;
-  transition: color 0.3s ease;
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .register-link a:hover {
-  color: #555555;
-  text-decoration: underline;
-}
-
-/* Error Message */
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .error-message {
-  color: #ff4d4d;
-  font-size: 13px;
-  margin-top: 5px;
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .error-message-container {
-  background-color: #ffe6e6;
-  border: 1px solid #ffcccc;
-  border-radius: 8px;
-  padding: 12px;
-  margin-bottom: 20px;
-  text-align: center;
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .error-message-container .error-message {
-  color: #d32f2f;
-  font-size: 14px;
-  font-weight: 500;
-  margin: 0;
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .form-group select {
-  padding: 12px 14px;
-  border-radius: 8px;
-  border: 1px solid #ccc;
-  font-size: 16px;
-  outline: none;
-  background: #ffffff;
-  color: #000000;
-  transition: box-shadow 0.3s ease, border-color 0.3s ease;
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .form-group select:focus {
-  border-color: #000000;
-  box-shadow: 0 0 6px rgba(0, 0, 0, 0.4);
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .register-mode-toggle {
-  display: flex;
-  gap: 12px;
-  justify-content: center;
-  margin-bottom: 20px;
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .mode-button {
-  flex: 1;
-  padding: 10px 14px;
-  border-radius: 10px;
-  border: 1px solid rgba(0, 0, 0, 0.15);
-  background: linear-gradient(135deg, #f8f8f8, #e8e8e8);
-  color: #111111;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .mode-button:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
-  border-color: rgba(0, 0, 0, 0.25);
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .mode-button.active {
-  background: linear-gradient(135deg, #111111, #4b5563);
-  color: #ffffff;
-  border-color: transparent;
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.25);
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .admin-register-note {
-  background: rgba(17, 24, 39, 0.08);
-  border-radius: 10px;
-  padding: 14px;
-  margin-bottom: 16px;
-  text-align: center;
-  color: #111827;
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .admin-register-note strong {
-  display: block;
-  margin-bottom: 4px;
-}
-
-:where(.ui-page[data-page="login"],.ui-page[data-page="register"]) .admin-register-note p {
-  margin: 0;
-  font-size: 14px;
-  color: #1f2937;
-}
+/* One system auth layout for direct visits, expired sessions, and registration.
+   Scoped rules also avoid changes caused by lazy-loaded legacy page styles. */
+.ui-app .auth-page{width:100%;min-width:0;color:var(--theme-ink);font-family:Arial,Helvetica,sans-serif}
+.ui-app .auth-page .loginPage-container{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:48px;width:100%;min-height:0;padding:20px 0;background:transparent;color:var(--theme-ink)}
+.ui-app .auth-page .login-header{min-width:0;width:auto;padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;text-align:left;text-shadow:none;animation:none;transform:none}
+.ui-app .auth-page .login-header::after{content:none;display:none}
+.ui-app .auth-page .login-header h1{font-family:'Syne Variable',Arial,sans-serif;font-size:clamp(35px,4vw,57px);font-weight:750;line-height:1.08;letter-spacing:-.045em;text-transform:uppercase;color:var(--theme-ink);margin:0 0 18px;text-shadow:none;overflow-wrap:anywhere}
+.ui-app .auth-page .login-header p{font:14px/1.8 Arial,Helvetica,sans-serif;color:var(--theme-muted);margin:0}
+.ui-app .auth-page .auth-editorial-image{display:block;width:100%;height:300px;margin-top:35px;background-image:url('../../assets/editorial/studio-triptych.png');background-size:300% auto;background-position:center 18%;filter:grayscale(1);clip-path:polygon(0 0,100% 5%,100% 100%,0 92%)}
+.ui-app .auth-page .login-container{width:100%;max-width:none;min-width:0;padding:32px;border:1px solid var(--theme-border);border-radius:0;background:var(--theme-surface);color:var(--theme-ink);box-shadow:none}
+.ui-app .auth-page .login-container h2{font-family:'Syne Variable',Arial,sans-serif;font-size:23px;font-weight:650;line-height:1.35;letter-spacing:-.025em;text-align:left;color:var(--theme-ink);margin:0 0 24px;text-shadow:none}
+.ui-app .auth-page .form-group{display:flex;flex-direction:column;gap:8px;margin:0 0 20px;min-width:0}
+.ui-app .auth-page .form-group label{margin:0;font:500 12px/1.6 Arial,Helvetica,sans-serif;color:var(--theme-ink)}
+.ui-app .auth-page .form-group :is(input,select){display:block;width:100%;min-width:0;min-height:44px;box-sizing:border-box;padding:11px 12px;margin:0;border:1px solid var(--theme-border);border-radius:1px;background:var(--theme-page);color:var(--theme-ink);font:14px/1.5 Arial,Helvetica,sans-serif;box-shadow:none;outline:none}
+.ui-app .auth-page :is(input,select,button,a):focus-visible{outline:2px solid var(--theme-ink);outline-offset:3px;box-shadow:none}
+.ui-app .auth-page button[type=submit]{display:inline-flex;align-items:center;justify-content:center;min-height:44px;width:100%;padding:12px 16px;border:1px solid var(--theme-button);border-radius:1px;background:var(--theme-button);color:var(--theme-button-ink);font:600 12px/1.5 Arial,Helvetica,sans-serif;cursor:pointer;transform:none;box-shadow:none}
+.ui-app .auth-page button[type=submit]:hover{opacity:.88;transform:none}
+.ui-app .auth-page button:disabled{opacity:.5;cursor:not-allowed}
+.ui-app .auth-page .register-link{display:block;margin:20px 0 0;text-align:center;font:12px/1.8 Arial,Helvetica,sans-serif;color:var(--theme-muted)}
+.ui-app .auth-page .register-link a{color:var(--theme-ink);font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.ui-app .auth-page .auth-password-control{position:relative;width:100%}
+.ui-app .auth-page .auth-password-control input{padding-inline-end:54px}
+.ui-app .auth-page .auth-password-control button.auth-password-toggle{position:absolute;inset-inline-end:1px;top:1px;bottom:1px;display:inline-flex;align-items:center;justify-content:center;width:44px;min-width:44px;min-height:0;padding:0;margin:0;border:0;border-radius:0;background:transparent;color:var(--theme-muted);box-shadow:none;transform:none}
+.ui-app .auth-page .auth-password-control button.auth-password-toggle:hover{background:transparent;color:var(--theme-ink);transform:none}
+.ui-app .auth-page .auth-password-control button.auth-password-toggle:focus-visible{outline:2px solid var(--theme-ink);outline-offset:-4px}
+.ui-app .auth-page .auth-password-group small.auth-password-error{display:block;padding:0;margin:0;border:0;border-radius:0;background:transparent;color:var(--theme-danger);font:12px/1.7 Arial,Helvetica,sans-serif;text-align:left}
+@media(max-width:760px){
+  .ui-app .auth-page .loginPage-container{grid-template-columns:minmax(0,1fr);gap:24px;padding:0}
+  .ui-app .auth-page .login-header h1{font-size:clamp(30px,8vw,38px)}
+  .ui-app .auth-page .auth-editorial-image{height:180px;background-position:center 20%;margin-top:25px}
+  .ui-app .auth-page .login-container{padding:24px}
+  .ui-app .auth-page .form-group :is(input,select){font-size:16px}
 }

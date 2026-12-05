@@ -4,7 +4,8 @@ test('defines all expected production states and forward transitions', () => {
   expect(productionStates).toEqual(['pending', 'in_progress', 'completed', 'delivered', 'cancelled']);
   expect(nextProductionState.pending).toBe('in_progress');
   expect(nextProductionState.in_progress).toBe('completed');
-  expect(nextProductionState.completed).toBe('delivered');
+  // Handover is managed by delivery tracking after production is complete.
+  expect(nextProductionState.completed).toBeUndefined();
   expect(nextProductionState.delivered).toBeUndefined();
 });
 

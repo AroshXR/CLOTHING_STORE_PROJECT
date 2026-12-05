@@ -65,7 +65,7 @@ export const AuthProvider = ({ children }) => {
             setToken(effectiveToken);
             return true;
         } catch (error) {
-            console.error('Failed to refresh auth state:', error);
+            console.error('Failed to refresh auth state', { status: error?.response?.status });
             if (error?.response?.status === 401) {
                 clearAuthState();
             }
@@ -91,7 +91,7 @@ export const AuthProvider = ({ children }) => {
 
                 await refreshAuth(parsedUser.id, storedToken);
             } catch (error) {
-                console.error('Failed to restore session:', error);
+                console.error('Failed to restore session');
                 clearAuthState();
             } finally {
                 setLoading(false);

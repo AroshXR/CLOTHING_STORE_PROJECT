@@ -114,4 +114,6 @@ test('registration server errors are displayed near Password instead of the form
   const alert = await screen.findByRole('alert');
   expect(alert).toHaveTextContent('This account already exists');
   expectFieldError(screen.getByLabelText('Password:', { exact: true }), alert);
+  expect(console.log).not.toHaveBeenCalled();
+  expect(console.error).not.toHaveBeenCalled();
 });
